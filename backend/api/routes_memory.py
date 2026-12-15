@@ -30,6 +30,22 @@ def get_memory_engine() -> MemoryEngine:
     return MemoryEngine(db_path=data_dir / "memory.db", log_store=LogStore(data_dir))
 
 
+def ensure_log_intact(engine: MemoryEngine) -> None:
+    """Refuse writes on a broken chain: a later snapshot restore would silently drop them."""
+    if engine.log_store is None:
+        return
+    # shortcut: full O(n) verify (~0.1 ms/entry), cache by fingerprint if logs reach ~10k+ entries.
+    result = engine.log_store.verify()
+    if not result.valid:
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Memory log failed verification at seq {result.broken_seq}; "
+                "restore a snapshot before writing"
+            ),
+        )
+
+
 @router.get("/graph")
 def get_provenance_graph(
     engine: MemoryEngine = Depends(get_memory_engine),  # noqa: B008
@@ -178,6 +194,8 @@ def rollback_source(
     engine: MemoryEngine = Depends(get_memory_engine),  # noqa: B008
 ) -> RollbackDiff:
     """Preview or execute surgical rollback for a source."""
+    if not body.preview:
+        ensure_log_intact(engine)
     try:
         return engine.rollback(body.source_id, preview=body.preview)
     except ValueError as exc:
