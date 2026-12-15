@@ -1,10 +1,20 @@
 "use client";
 
-import { AlertTriangle, CircleDot, GitBranch, Loader2, RotateCcw, WifiOff } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Loader2,
+  MessagesSquare,
+  Network,
+  RotateCcw,
+  ShieldCheck,
+  Undo2,
+  WifiOff,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { TABS, useCockpit } from "./CockpitProvider";
-import { Button } from "./ui";
+import { TABS, type TabId, useCockpit } from "./CockpitProvider";
+import { Button, ThemeToggle } from "./ui";
 
 function ChainPill() {
   const { verify, refreshVerify, setTab, graph } = useCockpit();
@@ -41,15 +51,16 @@ function ChainPill() {
   } else if (verify.result.valid) {
     pill = (
       <span className="flex items-center gap-1.5 text-verified">
-        <CircleDot className="h-3.5 w-3.5" aria-hidden />
-        Chain Intact ({verify.result.checked}/{verify.result.checked})
+        <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+        <span className="hidden sm:inline">Chain intact, {verify.result.checked} entries</span>
+        <span className="sm:hidden">Intact</span>
       </span>
     );
   } else {
     pill = (
-      <span className="flex items-center gap-1.5 font-semibold text-poisoned">
+      <span className="flex items-center gap-1.5 font-medium text-poisoned">
         <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
-        TAMPER DETECTED @ #{verify.result.broken_seq ?? "?"}
+        Tamper detected at entry #{verify.result.broken_seq ?? "?"}
       </span>
     );
   }
@@ -66,10 +77,10 @@ function ChainPill() {
           setOpen((o) => !o);
           void refreshVerify();
         }}
-        className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+        className={`flex h-9 items-center rounded-[4px] border px-3 text-[13px] font-medium transition-colors ${
           tampered
-            ? "animate-pulse border-poisoned/60 bg-poisoned/10"
-            : "border-subtle bg-elevated hover:border-focus/60"
+            ? "border-poisoned/60 bg-poisoned/10"
+            : "border-subtle bg-surface hover:border-secondary/50"
         }`}
       >
         {pill}
@@ -78,9 +89,9 @@ function ChainPill() {
         <div
           role="dialog"
           aria-label="Verification summary"
-          className="absolute right-0 top-10 z-40 w-80 rounded-card border border-subtle bg-elevated p-4 shadow-2xl"
+          className="absolute right-0 top-11 z-40 w-80 rounded-card border border-subtle bg-elevated p-4 shadow-[0_24px_48px_-24px_rgb(0_0_0/0.7)]"
         >
-          <h3 className="text-[15px] font-semibold">Verification Summary</h3>
+          <h3 className="text-[15px] font-medium">Verification summary</h3>
           {verify.kind === "ok" ? (
             <dl className="mt-3 space-y-1.5 text-[13px]">
               <Row label="Entries checked">
@@ -88,7 +99,7 @@ function ChainPill() {
               </Row>
               <Row label="Status">
                 <span className={verify.result.valid ? "text-verified" : "text-poisoned"}>
-                  {verify.result.valid ? "Hash chain + Ed25519 valid" : "Broken"}
+                  {verify.result.valid ? "Hash chain and Ed25519 valid" : "Broken"}
                 </span>
               </Row>
               {!verify.result.valid && (
@@ -116,7 +127,7 @@ function ChainPill() {
                 setTab("security");
               }}
             >
-              Jump to Security Log
+              Open the security log
             </Button>
           )}
         </div>
@@ -142,13 +153,13 @@ function ResetButton() {
   if (!confirming) {
     return (
       <Button variant="ghost" onClick={() => setConfirming(true)}>
-        <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Reset Demo
+        <RotateCcw className="h-3.5 w-3.5" aria-hidden /> <span className="hidden sm:inline">Reset demo</span>
       </Button>
     );
   }
   return (
     <div className="flex items-center gap-2 text-xs">
-      <span className="text-secondary">Reset to clean Acme Corp state?</span>
+      <span className="text-secondary">Reset to the clean Acme Corp baseline?</span>
       <Button
         variant="danger"
         loading={busy}
@@ -168,39 +179,110 @@ function ResetButton() {
   );
 }
 
-export function TopCommandBar() {
+const TAB_META: Record<TabId, { icon: typeof Network; title: string; lede: string }> = {
+  demo: {
+    icon: MessagesSquare,
+    title: "Live demo",
+    lede: "Feed the finance agent documents and emails, then ask it questions. Every answer cites the facts it used.",
+  },
+  graph: {
+    icon: Network,
+    title: "Provenance graph",
+    lede: "Sources on the left, facts in the middle, agent actions on the right. Select a node to see where it came from.",
+  },
+  rollback: {
+    icon: Undo2,
+    title: "Rollback center",
+    lede: "Preview what a rollback revokes, rebuilds and flags before you confirm it.",
+  },
+  security: {
+    icon: ShieldCheck,
+    title: "Security log",
+    lede: "Every write is hash-chained and signed with Ed25519. Snapshot it, tamper with it, restore it.",
+  },
+};
+
+function StackMark({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden>
+      <rect x="2" y="2.5" width="20" height="5.5" rx="2.75" />
+      <rect x="2" y="9.25" width="14" height="5.5" rx="2.75" />
+      <rect x="2" y="16" width="8" height="5.5" rx="2.75" />
+    </svg>
+  );
+}
+
+function TabList() {
   const { tab, setTab } = useCockpit();
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b border-subtle bg-canvas px-4">
-      <div className="flex min-w-0 items-center gap-3">
-        <GitBranch className="h-5 w-5 text-accent" aria-hidden />
-        <span className="text-lg font-semibold">MemGit</span>
-        <span className="hidden truncate rounded-md border border-subtle px-2 py-0.5 text-xs text-secondary lg:inline">
-          Acme Corp Finance Agent
-        </span>
-      </div>
-      <nav aria-label="Cockpit sections" className="mx-auto flex gap-1" role="tablist">
-        {TABS.map((t, i) => (
+    <nav aria-label="Cockpit sections" role="tablist" className="flex gap-1 overflow-x-auto">
+      {TABS.map((t) => {
+        const Icon = TAB_META[t.id].icon;
+        const on = tab === t.id;
+        return (
           <button
             key={t.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
+            aria-selected={on}
             onClick={() => setTab(t.id)}
-            className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
-              tab === t.id
-                ? "bg-elevated text-primary"
-                : "text-secondary hover:bg-elevated/60 hover:text-primary"
+            className={`relative flex h-9 shrink-0 items-center gap-2 rounded-[4px] px-3 text-[13.5px] font-medium transition-colors duration-150 active:scale-[0.98] ${
+              on ? "bg-elevated text-primary" : "text-secondary hover:bg-elevated/70 hover:text-primary"
             }`}
           >
-            {i + 1}. {t.label}
+            <Icon className={`h-4 w-4 transition-colors ${on ? "text-accent" : ""}`} aria-hidden />
+            {t.label}
+            <span
+              aria-hidden
+              className={`absolute inset-x-3 -bottom-[11px] h-0.5 rounded-full bg-accent transition-opacity duration-200 ${on ? "opacity-100" : "opacity-0"}`}
+            />
           </button>
-        ))}
-      </nav>
-      <div className="flex items-center gap-2">
-        <ChainPill />
-        <ResetButton />
+        );
+      })}
+    </nav>
+  );
+}
+
+export function TopCommandBar() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-subtle bg-canvas/90 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
+        <a href="/" className="flex shrink-0 items-center gap-2.5" aria-label="MemGit home">
+          <StackMark className="h-5 w-5 text-accent" />
+          <span className="text-[16px] font-medium tracking-[-0.01em]">MemGit</span>
+        </a>
+        <span className="hidden h-5 w-px bg-subtle xl:block" aria-hidden />
+        <span className="hidden truncate text-[13px] text-secondary xl:block">Acme Corp finance agent</span>
+        <div className="mx-auto hidden lg:block">
+          <TabList />
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 lg:ml-0">
+          <ChainPill />
+          <ResetButton />
+          <ThemeToggle />
+          <a
+            href="/"
+            aria-label="Back to the website"
+            className="hidden h-9 w-9 items-center justify-center rounded-[4px] text-secondary transition-colors hover:bg-elevated hover:text-primary sm:inline-flex"
+          >
+            <ArrowUpRight className="h-4 w-4" aria-hidden />
+          </a>
+        </div>
+      </div>
+      <div className="border-t border-subtle px-4 py-2 lg:hidden">
+        <TabList />
       </div>
     </header>
+  );
+}
+
+export function PageHeading() {
+  const { tab } = useCockpit();
+  const meta = TAB_META[tab];
+  return (
+    <div key={tab} className="mg-enter mb-5">
+      <h1 className="text-[28px] font-medium leading-tight tracking-[-0.02em]">{meta.title}</h1>
+      <p className="mt-1 max-w-3xl text-[14.5px] text-secondary">{meta.lede}</p>
+    </div>
   );
 }

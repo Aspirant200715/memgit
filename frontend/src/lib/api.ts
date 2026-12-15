@@ -207,7 +207,7 @@ export async function request<T>(
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new ApiError(`Cannot reach MemGit API at ${API_BASE_URL}`, 0, path);
+    throw new ApiError("Can't reach the MemGit service", 0, path);
   }
 
   const text = await response.text();
@@ -224,7 +224,7 @@ export async function request<T>(
     const detail = detailOf(body);
     const routeMissing = isRouteMissing(response.status, detail);
     const message = routeMissing
-      ? `Endpoint ${path.split("?")[0]} is not available on the backend yet`
+      ? "This feature is not available on this server"
       : (detail ?? `Request to ${path} failed (${response.status})`);
     throw new ApiError(message, response.status, path, routeMissing);
   }

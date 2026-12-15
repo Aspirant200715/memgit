@@ -48,7 +48,7 @@ describe("request", () => {
   ])("explains missing routes (%i)", async (status, body) => {
     mockFetch(status, body);
     const err = (await request("/api/log?limit=5").catch((e: unknown) => e)) as ApiError;
-    expect(err.message).toBe("Endpoint /api/log is not available on the backend yet");
+    expect(err.message).toBe("This feature is not available on this server");
     expect(err.unavailable).toBe(true);
   });
 

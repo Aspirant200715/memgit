@@ -72,7 +72,7 @@ export function IngestionLab() {
       setReport(null);
       setError(
         err instanceof ApiError && err.unavailable
-          ? "Ingestion endpoint (POST /api/ingest) is not available on the backend yet."
+          ? "Ingestion is not available on this server."
           : errorMessage(err),
       );
     } finally {
@@ -84,14 +84,14 @@ export function IngestionLab() {
     "w-full rounded-md border border-subtle bg-canvas px-3 py-2 text-[13px] text-primary placeholder:text-muted focus:border-focus focus:outline-none";
 
   return (
-    <Card title="Ingestion Lab" icon={<Upload className="h-4 w-4 text-accent" aria-hidden />}>
+    <Card title="Ingestion lab" icon={<Upload className="h-4 w-4 text-accent" aria-hidden />} className="h-full">
       <div className="mb-3 flex flex-wrap gap-2">
         {SCENARIOS.map((s) => (
           <button
             key={s.key}
             type="button"
             onClick={() => loadScenario(s)}
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${CHIP_TONE[s.tone]}`}
+            className={`inline-flex items-center gap-1 rounded-[4px] border px-2.5 py-1 text-xs font-medium transition-colors ${CHIP_TONE[s.tone]}`}
           >
             <Plus className="h-3 w-3" aria-hidden /> {s.label}
           </button>
@@ -139,12 +139,12 @@ export function IngestionLab() {
         </div>
         <Button type="submit" variant="primary" loading={busy} disabled={!uri.trim() || !content.trim()}>
           <FileText className="h-3.5 w-3.5" aria-hidden />
-          {busy ? "Guard scanning & extracting…" : "Ingest & Sign"}
+          {busy ? "Checking and extracting…" : "Ingest and sign"}
         </Button>
       </form>
 
       <div className="mt-4 space-y-2" aria-live="polite">
-        {busy && <div className="h-20 animate-pulse rounded-md bg-elevated" aria-label="Extracting facts" />}
+        {busy && <div className="h-20 rounded-md bg-elevated" aria-label="Extracting facts" />}
         {!busy && error && <EndpointNotice message={error} />}
         {!busy && report && <ReportCard report={report} />}
         {quarantined.length > 0 && (
@@ -210,7 +210,7 @@ function ReportCard({ report }: { report: IngestReport }) {
       <div role="alert" className="rounded-md border border-poisoned/50 bg-poisoned/10 p-3">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-poisoned">
           <ShieldAlert className="h-4 w-4" aria-hidden />
-          BLOCKED: {report.blocked_reason ?? "Untrusted input detected"}
+          Blocked: {report.blocked_reason ?? "untrusted input detected"}
         </p>
         <p className="mt-1 text-xs text-secondary">
           Zero facts committed to memory from <span className="font-mono">{report.uri}</span>.
@@ -221,7 +221,7 @@ function ReportCard({ report }: { report: IngestReport }) {
   return (
     <div className="rounded-md border border-verified/40 bg-verified/5 p-3">
       <p className="flex items-center gap-2 text-[13px] font-semibold text-verified">
-        <ShieldCheck className="h-4 w-4" aria-hidden /> Ingestion Report
+        <ShieldCheck className="h-4 w-4" aria-hidden /> Ingestion report
       </p>
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
         <dt className="text-secondary">Source ID</dt>

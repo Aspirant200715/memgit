@@ -48,7 +48,7 @@ function ModalBody({ sourceId, onClose }: { sourceId: string; onClose: () => voi
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => !applying && onClose()}>
+    <div className="mg-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]" onClick={() => !applying && onClose()}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -56,38 +56,38 @@ function ModalBody({ sourceId, onClose }: { sourceId: string; onClose: () => voi
         aria-labelledby="rollback-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-card border border-subtle bg-elevated shadow-2xl focus:outline-none"
+        className="mg-modal w-full max-w-lg rounded-card border border-subtle bg-elevated shadow-2xl focus:outline-none"
       >
         <header className="border-b border-subtle px-5 py-4">
           <h2 id="rollback-title" className="text-[15px] font-semibold">
-            Surgical Rollback Preview · <span className="font-mono text-poisoned">{sourceId}</span>
+            Rollback preview for <span className="font-mono text-poisoned">{sourceId}</span>
           </h2>
           <p className="mt-1 text-xs text-secondary">Nothing changes until you confirm.</p>
         </header>
 
         <div className="space-y-3 px-5 py-4">
-          {state.kind === "loading" && <div className="h-32 animate-pulse rounded-md bg-surface" />}
+          {state.kind === "loading" && <div className="h-32 rounded-md bg-surface" />}
           {state.kind === "error" && <EndpointNotice message={state.message} />}
           {state.kind === "ok" && (
             <>
               <DiffSection
                 icon={<Minus className="h-4 w-4" aria-hidden />}
                 tone="text-poisoned border-poisoned/40"
-                title="Facts to Revoke"
+                title="Facts to revoke"
                 hint="No other valid source supports them."
                 ids={state.diff.revoked_facts}
               />
               <DiffSection
                 icon={<RefreshCw className="h-4 w-4" aria-hidden />}
                 tone="text-rebuilt border-rebuilt/40"
-                title="Facts to Rebuild"
+                title="Facts to rebuild"
                 hint="Kept: still supported by another active source."
                 ids={state.diff.rebuilt_facts}
               />
               <DiffSection
                 icon={<AlertTriangle className="h-4 w-4" aria-hidden />}
                 tone="text-rebuilt border-rebuilt/40"
-                title="Flagged Past Actions"
+                title="Flagged past actions"
                 hint="Agent answers that relied on revoked facts need human follow-up."
                 ids={state.diff.flagged_actions}
               />
@@ -103,7 +103,7 @@ function ModalBody({ sourceId, onClose }: { sourceId: string; onClose: () => voi
             Cancel
           </Button>
           <Button variant="danger" onClick={confirm} loading={applying} disabled={state.kind !== "ok"}>
-            Confirm Surgical Rollback
+            Confirm rollback
           </Button>
         </footer>
       </div>
@@ -134,7 +134,7 @@ function DiffSection({
       {ids.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1.5">
           {ids.map((id) => (
-            <li key={id} className={`rounded-full border px-2 py-0.5 font-mono text-xs ${tone}`}>
+            <li key={id} className={`rounded-[4px] border px-2 py-0.5 font-mono text-xs ${tone}`}>
               {id}
             </li>
           ))}

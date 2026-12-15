@@ -44,7 +44,7 @@ export function BlameDrawer() {
         <>
           <header className="flex items-center justify-between border-b border-subtle px-4 py-3">
             <h2 className="text-[15px] font-semibold">
-              {drawer.kind === "fact" ? "Blame Inspector" : drawer.kind === "source" ? "Source" : "Agent Action"}
+              {drawer.kind === "fact" ? "Blame inspector" : drawer.kind === "source" ? "Source" : "Agent action"}
             </h2>
             <Button variant="ghost" onClick={closeDrawer} aria-label="Close inspector">
               <X className="h-4 w-4" aria-hidden />
@@ -87,7 +87,7 @@ function FactInspector({ factId }: { factId: string }) {
   }, [factId, recordBlameLatency, dataVersion]);
 
   if (state.kind === "loading") {
-    return <div className="h-40 animate-pulse rounded-md bg-elevated" aria-label="Tracing provenance" />;
+    return <div className="h-40 rounded-md bg-elevated" aria-label="Tracing provenance" />;
   }
   if (state.kind === "error") return <EndpointNotice message={state.message} />;
 
@@ -100,7 +100,7 @@ function FactInspector({ factId }: { factId: string }) {
   const sources = trace.chain.filter((s) => s.node_type === "source");
   const ancestors = trace.chain.filter((s) => s.node_type !== "source" && s.node_id !== trace.fact_id);
   const rebuilt = trace.status === "active" && rebuiltFacts.has(trace.fact_id);
-  const statusLabel = rebuilt ? "REBUILT" : trace.status.toUpperCase();
+  const statusLabel = rebuilt ? "Rebuilt" : trace.status.charAt(0).toUpperCase() + trace.status.slice(1);
   // Only active sources can be rolled back; a rolled_back source has nothing left to undo.
   const rollbackSource = sources.find((s) => s.label.endsWith(", active)"));
   const signaturesOk = trace.chain.every((s) => s.signature_valid);
@@ -122,7 +122,7 @@ function FactInspector({ factId }: { factId: string }) {
       </div>
 
       <section aria-label="Provenance timeline">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-secondary">Provenance Timeline</h3>
+        <h3 className="mb-2 text-[13px] font-medium text-secondary">Provenance timeline</h3>
         <ol className="relative space-y-3 border-l border-subtle pl-4">
           {sources.map((s) => (
             <TimelineItem key={s.node_id} step={s} />
@@ -136,7 +136,7 @@ function FactInspector({ factId }: { factId: string }) {
 
       {target?.text_span && (
         <section aria-label="Evidence">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-secondary">Evidence</h3>
+          <h3 className="mb-2 text-[13px] font-medium text-secondary">Evidence</h3>
           <blockquote className="rounded-md border border-subtle bg-canvas p-3 font-mono text-xs leading-relaxed">
             “<mark className="rounded bg-accent/20 px-0.5 text-accent">{target.text_span}</mark>”
           </blockquote>
@@ -151,11 +151,11 @@ function FactInspector({ factId }: { factId: string }) {
         <div className="flex justify-between">
           <dt className="text-secondary">Signature</dt>
           <dd className={signaturesOk ? "text-verified" : "text-poisoned"}>
-            Ed25519 {signaturesOk ? "Verified ✓" : "Invalid ✗"}
+            Ed25519 {signaturesOk ? "verified" : "invalid"}
           </dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-secondary">Trace Latency</dt>
+          <dt className="text-secondary">Trace latency</dt>
           <dd className={trace.latency_ms < 100 ? "text-verified" : "text-poisoned"}>
             {trace.latency_ms.toFixed(1)} ms
           </dd>
@@ -165,11 +165,11 @@ function FactInspector({ factId }: { factId: string }) {
       <div className="flex flex-wrap gap-2">
         {rollbackSource && (
           <Button variant="danger" onClick={() => openRollback(rollbackSource.node_id)}>
-            Inspect / Rollback {rollbackSource.node_id} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            Preview rollback of {rollbackSource.node_id} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
           </Button>
         )}
         <Button onClick={() => viewInGraph(trace.fact_id)}>
-          View in Graph <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          View in graph <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Button>
       </div>
     </div>
@@ -220,7 +220,7 @@ function SourceInspector({ sourceId }: { sourceId: string }) {
           {node.id}
         </Badge>
         <Badge tone={node.data.status === "active" ? "verified" : "poisoned"}>
-          {node.data.status.replace("_", " ").toUpperCase()}
+          {node.data.status.replace("_", " ")}
         </Badge>
         {!node.data.trusted && <Badge tone="rebuilt">UNTRUSTED</Badge>}
       </div>
@@ -229,7 +229,7 @@ function SourceInspector({ sourceId }: { sourceId: string }) {
         {node.data.source_type} · ingested {new Date(node.data.created_at).toLocaleString()}
       </p>
       <section>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-secondary">
+        <h3 className="mb-2 text-[13px] font-medium text-secondary">
           Facts from this source ({facts.length})
         </h3>
         <div className="flex flex-wrap gap-1.5">
@@ -248,11 +248,11 @@ function SourceInspector({ sourceId }: { sourceId: string }) {
       <div className="flex flex-wrap gap-2">
         {node.data.status === "active" && (
           <Button variant="danger" onClick={() => openRollback(node.id)}>
-            Preview Rollback
+            Preview rollback
           </Button>
         )}
         <Button onClick={() => viewInGraph(node.id)}>
-          View in Graph <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+          View in graph <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Button>
       </div>
     </div>
@@ -277,15 +277,15 @@ function ActionInspector({ actionId }: { actionId: string }) {
         )}
       </div>
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-secondary">Query</h3>
+        <h3 className="text-[13px] font-medium text-secondary">Query</h3>
         <p className="mt-1 text-[14px]">{node.data.label}</p>
       </div>
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-secondary">Response</h3>
+        <h3 className="text-[13px] font-medium text-secondary">Response</h3>
         <p className="mt-1 whitespace-pre-wrap text-[14px]">{node.data.response}</p>
       </div>
       <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-secondary">Cited facts</h3>
+        <h3 className="mb-2 text-[13px] font-medium text-secondary">Cited facts</h3>
         <div className="flex flex-wrap gap-1.5">
           {cited.map((id) => (
             <button

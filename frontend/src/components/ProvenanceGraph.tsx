@@ -22,16 +22,16 @@ import type { GraphNode } from "@/lib/api";
 import { derivedFactIds, isRevokedNode, layoutGraph, lineage } from "@/lib/graph";
 
 import { useCockpit } from "./CockpitProvider";
-import { Empty, EndpointNotice } from "./ui";
+import { Empty, EndpointNotice, useTheme } from "./ui";
 
 const COLORS = {
-  verified: "#10b981",
-  poisoned: "#f43f5e",
-  rebuilt: "#f59e0b",
-  derived: "#a78bfa",
-  accent: "#38bdf8",
-  border: "#1f2937",
-  muted: "#64748b",
+  verified: "var(--status-verified)",
+  poisoned: "var(--status-poisoned)",
+  rebuilt: "var(--status-rebuilt)",
+  derived: "var(--status-derived)",
+  accent: "var(--accent-primary)",
+  border: "var(--border-subtle)",
+  muted: "var(--text-muted)",
 };
 
 type MemNodeData = {
@@ -65,8 +65,8 @@ function MemoryNode({ data }: NodeProps<MemNode>) {
   const revoked = isRevokedNode(node);
 
   let icon;
-  let radius = 8;
-  let background = "#111827";
+  let radius = 6;
+  let background = "var(--bg-surface)";
   if (node.type === "source") {
     icon =
       node.data.status === "blocked" ? (
@@ -78,12 +78,12 @@ function MemoryNode({ data }: NodeProps<MemNode>) {
       );
   } else if (node.type === "action") {
     icon = <Bot className="h-3.5 w-3.5" />;
-    radius = 6;
+    radius = 4;
   } else {
-    radius = derived ? 10 : 16;
+    radius = derived ? 6 : 10;
     if (derived) {
       icon = <GitBranch className="h-3.5 w-3.5" />;
-      background = "#1e1b3a";
+      background = "color-mix(in oklab, var(--status-derived) 10%, var(--bg-surface))";
     } else {
       icon = <span className="h-2 w-2 rounded-full" style={{ background: color }} />;
     }
@@ -91,20 +91,20 @@ function MemoryNode({ data }: NodeProps<MemNode>) {
 
   return (
     <div
-      className="w-56 px-3 py-2 text-left transition-opacity"
+      className="w-56 px-3 py-2.5 text-left shadow-[0_12px_24px_-16px_rgb(0_0_0/0.8)] transition-opacity"
       style={{
         background,
         borderRadius: radius,
-        border: `1.5px ${revoked ? "dashed" : "solid"} ${color}`,
-        boxShadow: selected ? `0 0 0 3px ${COLORS.accent}66` : undefined,
+        border: `1px ${revoked ? "dashed" : "solid"} ${color}`,
+        boxShadow: selected ? `0 0 0 3px color-mix(in oklab, ${COLORS.accent} 40%, transparent)` : undefined,
         opacity: dimmed ? 0.25 : 1,
       }}
     >
       <Handle type="target" position={Position.Left} className="!h-1.5 !w-1.5 !border-0 !bg-muted" />
-      <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold" style={{ color }}>
+      <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium" style={{ color }}>
         {icon}
         {node.id}
-        {node.type === "action" && node.data.flagged_by_rollback && <span>· FLAGGED</span>}
+        {node.type === "action" && node.data.flagged_by_rollback && <span>flagged</span>}
       </div>
       <p
         className={`mt-0.5 text-[12px] leading-snug text-primary ${revoked ? "line-through opacity-70" : ""}`}
@@ -120,6 +120,7 @@ function MemoryNode({ data }: NodeProps<MemNode>) {
 const nodeTypes = { memory: MemoryNode };
 
 function GraphCanvas() {
+  const theme = useTheme();
   const { graph, rebuiltFacts, openDrawer, focusNodeId } = useCockpit();
   const [showRevoked, setShowRevoked] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(focusNodeId);
@@ -178,30 +179,34 @@ function GraphCanvas() {
   const focusVisible = focusNodeId !== null && nodes.some((n) => n.id === focusNodeId);
   const fitViewOptions = focusVisible
     ? { nodes: [{ id: focusNodeId }], maxZoom: 1.2, padding: 0.6 }
-    : { padding: 0.2 };
+    : { padding: 0.15, maxZoom: 1, minZoom: 0.8 };
 
   if (!graph) return null;
   if (graph.nodes.length === 0) {
-    return <Empty>Memory is empty. Ingest a document in Tab 1 to build the provenance graph.</Empty>;
+    return <Empty>Memory is empty. Ingest a document on the Live demo tab to build the provenance graph.</Empty>;
   }
 
   return (
-    <div className="relative h-full w-full">
-      <label className="absolute left-3 top-3 z-10 flex items-center gap-2 rounded-md border border-subtle bg-surface px-3 py-1.5 text-xs">
-        <input
-          type="checkbox"
-          checked={showRevoked}
-          onChange={(e) => setShowRevoked(e.target.checked)}
-          className="accent-[#f43f5e]"
-        />
-        Show revoked nodes
-      </label>
-      <Legend />
+    <div className="flex h-full w-full flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-subtle px-4 py-2.5">
+        <label className="flex items-center gap-2 text-[13px] text-secondary">
+          <input
+            type="checkbox"
+            checked={showRevoked}
+            onChange={(e) => setShowRevoked(e.target.checked)}
+            className="accent-[var(--accent-primary)]"
+          />
+          Show revoked nodes
+        </label>
+        <Legend />
+      </div>
+      <div className="relative min-h-0 flex-1">
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
-        forceColorMode="dark"
+        forceColorMode={theme}
+        style={{ background: "transparent" }}
         fitView
         fitViewOptions={fitViewOptions}
         nodesDraggable={false}
@@ -215,8 +220,9 @@ function GraphCanvas() {
       >
         <Background color={COLORS.border} gap={24} />
         <Controls showInteractive={false} />
-        <MiniMap pannable zoomable nodeColor={(n) => nodeColor((n as MemNode).data)} maskColor="#090d16cc" />
+        <MiniMap pannable zoomable nodeColor={(n) => nodeColor((n as MemNode).data)} maskColor="color-mix(in oklab, var(--bg-canvas) 80%, transparent)" bgColor="var(--bg-surface)" />
       </ReactFlow>
+      </div>
     </div>
   );
 }
@@ -230,7 +236,7 @@ function Legend() {
     ["Agent action", COLORS.accent],
   ] as const;
   return (
-    <ul className="absolute right-3 top-3 z-10 flex gap-3 rounded-md border border-subtle bg-surface px-3 py-1.5 text-xs">
+    <ul className="flex flex-wrap gap-4 text-[13px]">
       {items.map(([label, color]) => (
         <li key={label} className="flex items-center gap-1.5 text-secondary">
           <span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden />
@@ -246,7 +252,7 @@ export function ProvenanceGraph() {
   return (
     <div className="flex h-full flex-col gap-3">
       {graphError && !graph && <EndpointNotice message={graphError} />}
-      <div className="min-h-[32rem] flex-1 overflow-hidden rounded-card border border-subtle bg-canvas">
+      <div className="min-h-0 flex-1 overflow-hidden rounded-card border border-subtle bg-surface">
         <ReactFlowProvider>
           <GraphCanvas />
         </ReactFlowProvider>

@@ -24,10 +24,10 @@ import {
 } from "@/lib/api";
 
 export const TABS = [
-  { id: "demo", label: "Live Demo & Chat" },
-  { id: "graph", label: "Provenance Graph" },
-  { id: "rollback", label: "Rollback Center" },
-  { id: "security", label: "Security Log" },
+  { id: "demo", label: "Live demo" },
+  { id: "graph", label: "Provenance graph" },
+  { id: "rollback", label: "Rollback center" },
+  { id: "security", label: "Security log" },
 ] as const;
 
 export type TabId = (typeof TABS)[number]["id"];
@@ -256,7 +256,7 @@ export function CockpitProvider({ children }: { children: ReactNode }) {
       const unavailable = err instanceof ApiError && err.unavailable;
       notify(
         "error",
-        unavailable ? "Reset endpoint (POST /api/demo/reset) is not available yet" : errorMessage(err),
+        unavailable ? "Reset is not available on this server." : errorMessage(err),
       );
     }
   }, [clearRollbackState, notify, refresh]);

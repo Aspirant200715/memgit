@@ -1,13 +1,13 @@
 "use client";
 
-import { AlertTriangle, Bot, CheckCircle2, Send, XCircle } from "lucide-react";
+import { AlertTriangle, Bot, CheckCircle2, Loader2, Send, XCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { api, ApiError, errorMessage, type AgentResponse } from "@/lib/api";
 import { SAMPLE_PROMPTS } from "@/lib/scenarios";
 
 import { useCockpit } from "./CockpitProvider";
-import { Button, Card, Empty } from "./ui";
+import { Button, Card } from "./ui";
 
 // Plain counter IDs: nextMessageId() is unavailable outside secure contexts (e.g. LAN http).
 let messageSeq = 0;
@@ -19,9 +19,11 @@ export function AgentChat() {
   const [busy, setBusy] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
 
+  // Scroll the message list itself; scrollIntoView would also scroll the page.
   useEffect(() => {
-    listRef.current?.lastElementChild?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [chat.length]);
+    const list = listRef.current;
+    if (list && chat.length > 0) list.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+  }, [chat.length, busy]);
 
   const send = async (text: string) => {
     const q = text.trim();
@@ -44,7 +46,7 @@ export function AgentChat() {
         role: "error",
         text:
           err instanceof ApiError && err.unavailable
-            ? "Agent endpoint (POST /api/ask) is not available on the backend yet."
+            ? "The agent is not available on this server."
             : errorMessage(err),
       });
     } finally {
@@ -59,18 +61,40 @@ export function AgentChat() {
 
   return (
     <Card
-      title="Demo Agent Chat"
+      title="Agent chat"
       icon={<Bot className="h-4 w-4 text-accent" aria-hidden />}
-      className="flex min-h-[32rem] flex-col"
+      className="flex h-full min-h-[38rem] flex-col"
+      bodyClassName="flex min-h-0 flex-1 flex-col"
     >
-      <ol ref={listRef} className="max-h-[28rem] min-h-64 space-y-3 overflow-y-auto pr-1" aria-live="polite">
+      <ol ref={listRef} className="max-h-[30rem] min-h-0 flex-1 space-y-3 overflow-y-auto pr-1" aria-live="polite">
         {chat.length === 0 && (
-          <li>
-            <Empty>Ask the finance agent a question. Every answer cites the facts it used.</Empty>
+          <li className="mg-enter flex h-full flex-col items-center justify-center gap-4 py-8 text-center">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-accent/15 text-accent">
+              <Bot className="h-6 w-6" aria-hidden />
+            </span>
+            <div>
+              <p className="text-[16px] font-medium">Ask the finance agent</p>
+              <p className="mt-1 text-[13.5px] text-secondary">
+                It answers only from facts in memory and shows which ones it used.
+              </p>
+            </div>
+            <div className="mg-stagger grid w-full max-w-md gap-2">
+              {SAMPLE_PROMPTS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void send(p)}
+                  className="rounded-card border border-subtle bg-canvas px-4 py-3 text-left text-[14px] transition-[border-color,background,transform] duration-150 hover:border-accent/60 hover:bg-elevated active:scale-[0.99] disabled:opacity-50"
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
           </li>
         )}
         {chat.map((m) => (
-          <li key={m.id}>
+          <li key={m.id} className="mg-enter">
             {m.role === "user" && (
               <p className="ml-auto w-fit max-w-[85%] rounded-lg bg-accent/15 px-3 py-2 text-[14px]">{m.text}</p>
             )}
@@ -83,14 +107,14 @@ export function AgentChat() {
           </li>
         ))}
         {busy && (
-          <li className="w-fit animate-pulse rounded-lg bg-elevated px-3 py-2 text-[13px] text-secondary">
-            Agent querying active memory…
+          <li className="mg-enter flex w-fit items-center gap-2 rounded-lg bg-elevated px-3 py-2 text-[13px] text-secondary">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Checking active memory…
           </li>
         )}
       </ol>
 
       <div className="mt-auto pt-3">
-        <div className="mb-2 flex flex-wrap gap-2">
+        <div className={`mb-2 flex flex-wrap gap-2 ${chat.length === 0 ? "hidden" : ""}`}>
           {SAMPLE_PROMPTS.map((p) => (
             <button
               key={p}
@@ -143,7 +167,7 @@ function AgentBubble({ response, at }: { response: AgentResponse; at: string }) 
       {flagged && (
         <p className="mb-2 flex items-center gap-2 rounded-md border border-rebuilt/40 bg-rebuilt/10 px-2 py-1 text-xs font-medium text-rebuilt">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          Action Flagged:{" "}
+          Action flagged:{" "}
           {revokedCitations.length
             ? `cited fact ${revokedCitations.join(", ")} was rolled back`
             : `affected by rollback of ${flaggedBy ?? "a source"}`}
@@ -159,7 +183,7 @@ function AgentBubble({ response, at }: { response: AgentResponse; at: string }) 
                 key={id}
                 type="button"
                 onClick={() => openDrawer({ kind: "fact", id })}
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-xs transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-xs transition-colors ${
                   revoked
                     ? "border-poisoned/50 bg-poisoned/10 text-poisoned line-through"
                     : "border-accent/40 bg-accent/10 text-accent hover:bg-accent/20"
@@ -174,7 +198,7 @@ function AgentBubble({ response, at }: { response: AgentResponse; at: string }) 
         </div>
       )}
       <p className="mt-2 font-mono text-[11px] text-muted">
-        Logged Action: {response.action_id} · {at}
+        Logged as {response.action_id} at {at}
       </p>
     </div>
   );

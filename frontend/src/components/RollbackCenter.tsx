@@ -9,7 +9,7 @@ import { Badge, Button, Card, Empty, EndpointNotice } from "./ui";
 const FILTERS = [
   { id: "all", label: "All" },
   { id: "active", label: "Active" },
-  { id: "rolled_back", label: "Rolled Back" },
+  { id: "rolled_back", label: "Rolled back" },
   { id: "blocked", label: "Blocked" },
 ] as const;
 
@@ -36,7 +36,7 @@ export function RollbackCenter() {
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
       <Card
-        title="Source Registry"
+        title="Source registry"
         icon={<Undo2 className="h-4 w-4 text-accent" aria-hidden />}
         actions={
           <div role="radiogroup" aria-label="Filter sources" className="flex gap-1">
@@ -98,12 +98,12 @@ export function RollbackCenter() {
                         {node.data.trusted ? <Badge tone="verified">trusted</Badge> : <Badge tone="rebuilt">untrusted</Badge>}
                       </td>
                       <td className="py-2 pr-3">
-                        <Badge tone={active ? "verified" : "poisoned"}>{node.data.status.replace("_", " ").toUpperCase()}</Badge>
+                        <Badge tone={active ? "verified" : "poisoned"}>{node.data.status.replace("_", " ")}</Badge>
                       </td>
                       <td className="py-2 text-right">
                         {active && (
-                          <Button variant="danger" onClick={() => openRollback(node.id)}>
-                            Preview Rollback
+                          <Button variant="secondary" onClick={() => openRollback(node.id)}>
+                            Preview rollback
                           </Button>
                         )}
                       </td>
@@ -116,7 +116,7 @@ export function RollbackCenter() {
         )}
       </Card>
 
-      <Card title="Rollback History" icon={<History className="h-4 w-4 text-accent" aria-hidden />}>
+      <Card title="Rollback history" icon={<History className="h-4 w-4 text-accent" aria-hidden />}>
         {rollbackHistory.length === 0 ? (
           <Empty>No rollbacks this session.</Empty>
         ) : (
