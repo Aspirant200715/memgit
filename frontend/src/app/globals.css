@@ -1,20 +1,22 @@
 @import "tailwindcss";
 
-/* MemGit design tokens (docs/UI_UX_design_brief.md §2). */
+/* MemGit cockpit tokens: graphite ground, cobalt action, colour kept for state.
+   Dark steps are spaced wide enough that canvas, cards, inputs and borders read apart. */
 :root {
-  --bg-canvas: #090d16;
-  --bg-surface: #111827;
-  --bg-elevated: #1a2234;
-  --border-subtle: #1f2937;
-  --border-focus: #38bdf8;
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --accent-primary: #38bdf8;
-  --status-verified: #10b981;
-  --status-poisoned: #f43f5e;
-  --status-rebuilt: #f59e0b;
-  --status-derived: #a78bfa;
+  --bg-canvas: #0b0c0f;
+  --bg-surface: #15171c;
+  --bg-elevated: #1f2229;
+  --border-subtle: #2e333c;
+  --border-focus: #5b8cff;
+  --text-primary: #f1f3f6;
+  --text-secondary: #b6bcc7;
+  --text-muted: #8c93a0;
+  --accent-primary: #5b8cff;
+  --action-primary: #2f5ef0;
+  --status-verified: #4ade80;
+  --status-poisoned: #f87171;
+  --status-rebuilt: #fbbf24;
+  --status-derived: #2dd4bf;
 }
 
 @theme inline {
@@ -27,23 +29,108 @@
   --color-secondary: var(--text-secondary);
   --color-muted: var(--text-muted);
   --color-accent: var(--accent-primary);
+  --color-action: var(--action-primary);
   --color-verified: var(--status-verified);
   --color-poisoned: var(--status-poisoned);
   --color-rebuilt: var(--status-rebuilt);
   --color-derived: var(--status-derived);
-  --font-sans: var(--font-inter);
-  --font-mono: var(--font-jetbrains-mono);
-  --radius-card: 10px;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, monospace;
+  --radius-card: 6px;
+}
+
+:root[data-theme="light"] {
+  --bg-canvas: #f5f6f8;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eef0f3;
+  --border-subtle: #e1e4e9;
+  --border-focus: #2f5be0;
+  --text-primary: #111318;
+  --text-secondary: #4b5260;
+  --text-muted: #6b7280;
+  --accent-primary: #2f5be0;
+  --action-primary: #2f5ef0;
+  --status-verified: #15803d;
+  --status-poisoned: #dc2626;
+  --status-rebuilt: #b45309;
+  --status-derived: #0f766e;
 }
 
 html {
   color-scheme: dark;
 }
 
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
 body {
   background: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
 }
+
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent-primary) 35%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* React Flow's dark mode paints its own grey pane; let the panel's forest surface show through. */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-controls-button-background-color: var(--bg-elevated);
+  --xy-controls-button-background-color-hover: var(--border-subtle);
+  --xy-controls-button-border-color: var(--border-subtle);
+  --xy-minimap-background-color: var(--bg-surface);
+}
+
+/* Motion: one easing, short durations, everything answers an action or a change of view. */
+@keyframes mg-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mg-scale-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mg-slide-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mg-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes mg-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { opacity: 1; transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+/* A tab's content rises in each time it is shown (display:none to visible restarts the animation). */
+[role="tabpanel"]:not([hidden]) { animation: mg-fade-up 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.mg-enter { animation: mg-fade-up 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.mg-pop { animation: mg-pop 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.mg-toast { animation: mg-slide-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.mg-modal { animation: mg-scale-in 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.mg-backdrop { animation: mg-fade 0.2s ease-out both; }
+.mg-stagger > * { animation: mg-fade-up 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.mg-stagger > :nth-child(2) { animation-delay: 0.05s; }
+.mg-stagger > :nth-child(3) { animation-delay: 0.1s; }
+.mg-stagger > :nth-child(4) { animation-delay: 0.15s; }

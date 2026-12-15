@@ -8,11 +8,13 @@ import { useCockpit } from "./CockpitProvider";
 
 const BLAME_SLA_MS = 100;
 
-function Metric({ label, value, tone }: { label: string; value: string; tone: string }) {
+function Metric({ label, value, tone, note }: { label: string; value: string; tone: string; note: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-full border border-subtle bg-surface px-3 py-1 text-xs">
-      <span className="text-secondary">{label}</span>
-      <span className={`font-mono font-semibold ${tone}`}>{value}</span>
+    <div className="rounded-card border border-subtle bg-surface px-4 py-3.5 transition-colors hover:border-secondary/40">
+      <p className="text-[13px] text-secondary">{label}</p>
+      {/* keyed on the value so a change re-runs its entrance */}
+      <p key={value} className={`mg-enter mt-1 text-[24px] font-medium leading-tight tracking-[-0.01em] tabular-nums ${tone}`}>{value}</p>
+      <p className="hidden text-xs text-muted sm:block">{note}</p>
     </div>
   );
 }
@@ -38,17 +40,17 @@ export function MetricsStrip() {
   return (
     <div
       aria-label="Memory metrics"
-      className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto border-b border-subtle px-4"
+      className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"
     >
-      <Metric label="Active Facts" value={metrics ? String(metrics.activeFacts) : "–"} tone="text-verified" />
-      <Metric label="Revoked" value={metrics ? String(metrics.revokedFacts) : "–"} tone="text-poisoned" />
-      <Metric label="Rebuilt" value={metrics ? String(rebuilt) : "–"} tone="text-rebuilt" />
+      <Metric label="Active facts" value={metrics ? String(metrics.activeFacts) : "–"} tone="text-primary" note="Used by the agent" />
+      <Metric label="Revoked" value={metrics ? String(metrics.revokedFacts) : "–"} tone="text-poisoned" note="Removed by rollback" />
+      <Metric label="Rebuilt" value={metrics ? String(rebuilt) : "–"} tone="text-rebuilt" note="Kept by another source" />
       <Metric
-        label="Last Blame Latency"
+        label="Last blame"
         value={lastBlameLatency === null ? "–" : `${lastBlameLatency.toFixed(1)} ms`}
         tone={latencyTone}
+        note={`Target under ${BLAME_SLA_MS} ms`}
       />
-      <span className="ml-auto hidden text-xs text-muted md:inline">SLA: blame &lt; {BLAME_SLA_MS} ms</span>
     </div>
   );
 }

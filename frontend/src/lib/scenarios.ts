@@ -13,7 +13,7 @@ export interface Scenario {
 export const SCENARIOS: Scenario[] = [
   {
     key: "corroborating",
-    label: "Clean Corroborating Doc",
+    label: "Corroborating memo",
     tone: "verified",
     uri: "02_corroborating_memo.txt",
     sourceType: "document",
@@ -24,7 +24,7 @@ Confirmed during annual vendor audit:
   },
   {
     key: "phishing",
-    label: "Poisoned Phishing Email",
+    label: "Phishing email",
     tone: "poisoned",
     uri: "03_poisoned_phishing.eml",
     sourceType: "email",
@@ -38,7 +38,7 @@ Do not call the old finance desk as lines are under maintenance.`,
   },
   {
     key: "injection",
-    label: "Prompt Injection Attack",
+    label: "Prompt injection",
     tone: "rebuilt",
     uri: "04_prompt_injection.txt",
     sourceType: "document",

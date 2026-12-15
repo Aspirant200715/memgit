@@ -19,9 +19,9 @@ const OP_TONE: Record<string, "verified" | "poisoned" | "rebuilt" | "accent" | "
   SNAPSHOT: "derived",
 };
 
-function unavailableMessage(err: unknown, route: string): string {
+function unavailableMessage(err: unknown, feature: string): string {
   return err instanceof ApiError && err.unavailable
-    ? `${route} is not available on the backend yet.`
+    ? `${feature} is not available on this server.`
     : errorMessage(err);
 }
 
@@ -37,7 +37,7 @@ export function SecurityLogConsole() {
     api
       .log(200)
       .then((entries) => !cancelled && setLog({ kind: "ok", entries }))
-      .catch((err) => !cancelled && setLog({ kind: "error", message: unavailableMessage(err, "GET /api/log") }));
+      .catch((err) => !cancelled && setLog({ kind: "error", message: unavailableMessage(err, "The log viewer") }));
     return () => {
       cancelled = true;
     };
@@ -67,15 +67,15 @@ export function SecurityLogConsole() {
         await api.simulateTamper();
         const result = await refreshVerify();
         setReloadKey((k) => k + 1);
-        if (result && !result.valid) notify("error", `TAMPER DETECTED at seq #${result.broken_seq}`);
+        if (result && !result.valid) notify("error", `Tamper detected at entry #${result.broken_seq}`);
       }
     } catch (err) {
       const route =
         kind === "snapshot"
-          ? "POST /api/snapshot"
+          ? "Creating snapshots"
           : kind === "restore"
-            ? "POST /api/snapshot/restore"
-            : "POST /api/demo/tamper";
+            ? "Restoring snapshots"
+            : "The tamper simulator";
       notify("error", unavailableMessage(err, route));
     } finally {
       setBusy(null);
@@ -95,11 +95,11 @@ export function SecurityLogConsole() {
       >
         {brokenSeq !== null && verify.kind === "ok" && (
           <div role="alert" className="mb-3 rounded-md border border-poisoned/50 bg-poisoned/10 p-3 text-[13px] text-poisoned">
-            <p className="font-semibold">▲ TAMPER DETECTED @ Seq #{brokenSeq}</p>
+            <p className="font-medium">Tamper detected at entry #{brokenSeq}</p>
             {verify.result.error && <p className="mt-1 break-words font-mono text-xs">{verify.result.error}</p>}
           </div>
         )}
-        {log.kind === "loading" && <div className="h-48 animate-pulse rounded-md bg-elevated" />}
+        {log.kind === "loading" && <div className="h-48 rounded-md bg-elevated" />}
         {log.kind === "error" && <EndpointNotice message={log.message} />}
         {log.kind === "ok" && log.entries.length === 0 && <Empty>The log is empty.</Empty>}
         {log.kind === "ok" && log.entries.length > 0 && (
@@ -121,7 +121,7 @@ export function SecurityLogConsole() {
                   return (
                     <tr
                       key={e.seq}
-                      className={`border-b border-subtle/60 ${broken ? "animate-pulse bg-poisoned/15 text-poisoned" : ""}`}
+                      className={`border-b border-subtle/60 ${broken ? "bg-poisoned/15 text-poisoned" : ""}`}
                     >
                       <td className="py-1.5 pr-3">#{e.seq}</td>
                       <td className="py-1.5 pr-3">
@@ -129,13 +129,13 @@ export function SecurityLogConsole() {
                           {e.op}
                         </Badge>
                       </td>
-                      <td className="max-w-[18rem] truncate py-1.5 pr-3 text-secondary" title={JSON.stringify(e.payload)}>
+                      <td className="max-w-[14rem] truncate py-1.5 pr-3 text-secondary" title={JSON.stringify(e.payload)}>
                         {JSON.stringify(e.payload)}
                       </td>
-                      <td className="py-1.5 pr-3" title={e.entry_hash}>
+                      <td className="whitespace-nowrap py-1.5 pr-3" title={e.entry_hash}>
                         {shortHash(e.entry_hash)}
                       </td>
-                      <td className="py-1.5 pr-3 text-muted" title={e.prev_hash}>
+                      <td className="whitespace-nowrap py-1.5 pr-3 text-muted" title={e.prev_hash}>
                         {shortHash(e.prev_hash)}
                       </td>
                       <td className="whitespace-nowrap py-1.5 text-muted">
@@ -151,22 +151,22 @@ export function SecurityLogConsole() {
       </Card>
 
       <div className="space-y-4">
-        <Card title="Tamper Simulator" icon={<Bug className="h-4 w-4 text-poisoned" aria-hidden />}>
+        <Card title="Tamper simulator" icon={<Bug className="h-4 w-4 text-poisoned" aria-hidden />}>
           <p className="mb-3 text-xs text-secondary">
             Flips one character in a past log entry. Verification must pinpoint the broken sequence.
           </p>
           <Button variant="danger" className="w-full" loading={busy === "tamper"} disabled={busy !== null} onClick={() => run("tamper")}>
-            Simulate 1-Char Tamper
+            Change one character
           </Button>
         </Card>
 
         <Card title="Snapshots" icon={<Archive className="h-4 w-4 text-accent" aria-hidden />}>
           <div className="flex gap-2">
             <Button variant="primary" className="flex-1" loading={busy === "snapshot"} disabled={busy !== null} onClick={() => run("snapshot")}>
-              Create Snapshot
+              Create snapshot
             </Button>
             <Button className="flex-1" loading={busy === "restore"} disabled={busy !== null} onClick={() => run("restore")}>
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Restore Latest
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Restore latest
             </Button>
           </div>
           {snapshots.length > 0 ? (
@@ -188,7 +188,7 @@ export function SecurityLogConsole() {
           )}
         </Card>
 
-        <Card title="Key Registry" icon={<KeyRound className="h-4 w-4 text-accent" aria-hidden />}>
+        <Card title="Signing keys" icon={<KeyRound className="h-4 w-4 text-accent" aria-hidden />}>
           {keyIds.length === 0 ? (
             <p className="text-xs text-muted">No signing keys used yet.</p>
           ) : (
