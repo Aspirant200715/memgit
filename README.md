@@ -33,7 +33,20 @@ slay-hack/
 
 ## Quick Start
 
-**Prerequisites:** Python 3.11+ and Node.js 20.19+.
+**One command (Docker):**
+
+```bash
+docker compose up --build            # UI http://localhost:3000, API http://localhost:8000 (docs off)
+FRONTEND_PORT=3001 BACKEND_PORT=8001 docker compose up --build   # if 3000/8000 are taken
+```
+
+Memory data lives in the `memgit-data` volume (`docker compose down -v` wipes it). Put
+`GEMINI_API_KEY` in `.env` to use Gemini; otherwise the offline extractor is used.
+
+**One command (local, no Docker):** `scripts/dev.sh` (same `FRONTEND_PORT` / `BACKEND_PORT`
+overrides; creates `.venv` and installs `node_modules` on first run).
+
+**Manual setup.** Prerequisites: Python 3.11+ and Node.js 20.19+.
 
 ```bash
 # 1. Create & activate virtual environment
