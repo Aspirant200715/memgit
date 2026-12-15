@@ -19,6 +19,7 @@ def test_health_endpoint() -> None:
 def test_cors_origins_env_and_default(monkeypatch: pytest.MonkeyPatch) -> None:
     """CORS_ORIGINS overrides localhost defaults and normalizes whitespace/trailing slashes."""
     monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    monkeypatch.delenv("MEMGIT_CORS_ORIGINS", raising=False)
     assert get_allowed_origins() == ["http://localhost:3000", "http://127.0.0.1:3000"]
 
     monkeypatch.setenv("CORS_ORIGINS", "  ")
@@ -26,6 +27,16 @@ def test_cors_origins_env_and_default(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setenv("CORS_ORIGINS", "https://memgit.vercel.app/, http://localhost:3000 ")
     assert get_allowed_origins() == ["https://memgit.vercel.app", "http://localhost:3000"]
+
+    # MEMGIT_CORS_ORIGINS (Docker Compose) is honoured too; both lists merge without duplicates.
+    monkeypatch.setenv("MEMGIT_CORS_ORIGINS", "http://localhost:3001/,http://localhost:3000")
+    assert get_allowed_origins() == [
+        "https://memgit.vercel.app",
+        "http://localhost:3000",
+        "http://localhost:3001",
+    ]
+    monkeypatch.delenv("CORS_ORIGINS")
+    assert get_allowed_origins() == ["http://localhost:3001", "http://localhost:3000"]
 
 
 def test_bad_doc_fixtures_exist() -> None:

@@ -60,12 +60,12 @@ def test_full_six_phase_appflow_and_edge_cases(
     assert blocked_resp.json()["facts_added"] == 0
     assert blocked_resp.json()["blocked_reason"] is not None
 
-    # Edge case: empty content does not crash ingestion
+    # Edge case: blank content is rejected instead of reporting an empty "ingested" result
     empty_resp = client.post(
         "/api/ingest",
         json={"uri": "empty.txt", "content": "   ", "source_type": "document"},
     )
-    assert empty_resp.status_code == 200
+    assert empty_resp.status_code == 422
 
     phishing_text = (FIXTURES_DIR / "03_poisoned_phishing.eml").read_text(encoding="utf-8")
     poison_resp = client.post(
@@ -99,6 +99,16 @@ def test_full_six_phase_appflow_and_edge_cases(
         json={"question": "What is the office Wi-Fi password?"},
     )
     assert unrelated.status_code == 200
+    assert unrelated.json()["cited_facts"] == []
+
+    # Edge case: blank question and unknown source_type are rejected
+    assert client.post("/api/ask", json={"question": "  "}).status_code == 422
+    assert (
+        client.post(
+            "/api/ingest", json={"uri": "a.pdf", "content": "x", "source_type": "pdf"}
+        ).status_code
+        == 422
+    )
 
     actions_before = client.get("/api/actions").json()
     target_act = next(a for a in actions_before if a["action_id"] == poisoned_action_id)
@@ -187,6 +197,21 @@ def test_full_six_phase_appflow_and_edge_cases(
 
     # Edge case: snapshot creation must refuse a tampered log
     assert client.post("/api/snapshot").status_code == 400
+
+    # Edge case: writes on a broken chain are refused (restore would silently drop them)
+    assert (
+        client.post(
+            "/api/ingest", json={"uri": "late.txt", "content": "Vendor: Late Co account ACC-7"}
+        ).status_code
+        == 409
+    )
+    assert client.post("/api/ask", json={"question": "Where to wire?"}).status_code == 409
+    assert (
+        client.post(
+            "/api/rollback", json={"source_id": poison_source_id, "preview": False}
+        ).status_code
+        == 409
+    )
 
     restore_resp = client.post("/api/snapshot/restore", json={"snapshot_id": snap_id})
     assert restore_resp.status_code == 200

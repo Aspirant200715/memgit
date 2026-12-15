@@ -14,13 +14,14 @@ from backend.api.routes_sec import router as sec_router
 from backend.api.schemas import HealthResponse
 
 DEFAULT_CORS_ORIGINS = ("http://localhost:3000", "http://127.0.0.1:3000")
+_API_DOCS = os.environ.get("MEMGIT_API_DOCS", "1") != "0"
 
 
 def get_allowed_origins() -> list[str]:
-    """Return normalized CORS origins from CORS_ORIGINS, or localhost defaults."""
-    raw = os.environ.get("CORS_ORIGINS", "")
+    """Return normalized CORS origins from CORS_ORIGINS and MEMGIT_CORS_ORIGINS, or localhost defaults."""
+    raw = f"{os.environ.get('CORS_ORIGINS', '')},{os.environ.get('MEMGIT_CORS_ORIGINS', '')}"
     origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
-    return origins or list(DEFAULT_CORS_ORIGINS)
+    return list(dict.fromkeys(origins)) or list(DEFAULT_CORS_ORIGINS)
 
 
 @asynccontextmanager
@@ -38,6 +39,10 @@ app = FastAPI(
         "Cryptographic provenance, blame tracing, and surgical rollback for AI agent memory."
     ),
     lifespan=lifespan,
+    # Interactive API docs are for local development; deployments set MEMGIT_API_DOCS=0.
+    docs_url="/docs" if _API_DOCS else None,
+    redoc_url="/redoc" if _API_DOCS else None,
+    openapi_url="/openapi.json" if _API_DOCS else None,
 )
 
 app.add_middleware(

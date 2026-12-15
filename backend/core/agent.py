@@ -114,8 +114,8 @@ def _ask_fallback(question: str, active_facts: list[dict[str, Any]]) -> tuple[st
             scored.append((overlap, idx, fact))
 
     if not scored:
-        top_fact = active_facts[-1]
-        return str(top_fact["claim"]), [str(top_fact["id"])]
+        # Citing an unrelated fact would present an ungrounded answer as provenance-backed.
+        return "No active facts in memory are relevant to this question.", []
 
     scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
     best_fact = scored[0][2]

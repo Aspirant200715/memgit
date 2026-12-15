@@ -3,12 +3,12 @@
 import json
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel, Field
 
-from backend.api.routes_memory import get_memory_engine
+from backend.api.routes_memory import ensure_log_intact, get_memory_engine
 from backend.api.schemas import AgentResponse, IngestReport
 from backend.core.agent import ask_agent
 from backend.core.db import get_connection
@@ -20,18 +20,28 @@ router = APIRouter(prefix="/api", tags=["agent"])
 _FIXTURES_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "bad_docs"
 
 
+def _not_blank(value: str) -> str:
+    if not value.strip():
+        raise ValueError("must not be blank")
+    return value
+
+
+NonBlankStr = Annotated[str, AfterValidator(_not_blank)]
+
+
 class IngestRequest(BaseModel):
     """Request payload for POST /api/ingest."""
 
-    uri: str
-    content: str
-    source_type: str = "document"
+    uri: Annotated[NonBlankStr, Field(max_length=512)]
+    # Oversized content is left to the guard so it is reported as a blocked ingestion.
+    content: NonBlankStr
+    source_type: Literal["document", "email", "web"] = "document"
 
 
 class AskRequest(BaseModel):
     """Request payload for POST /api/ask."""
 
-    question: str
+    question: Annotated[NonBlankStr, Field(max_length=2000)]
 
 
 @router.post("/ingest", response_model=IngestReport)
@@ -40,6 +50,7 @@ def ingest_endpoint(
     engine: MemoryEngine = Depends(get_memory_engine),  # noqa: B008
 ) -> IngestReport:
     """Ingest a document or email through Team C's guardrail and fact extractor."""
+    ensure_log_intact(engine)
     return ingest_document(
         engine=engine,
         uri=payload.uri,
@@ -54,6 +65,7 @@ def ask_endpoint(
     engine: MemoryEngine = Depends(get_memory_engine),  # noqa: B008
 ) -> AgentResponse:
     """Ask the grounded Demo Agent a question and log an auditable action."""
+    ensure_log_intact(engine)
     return ask_agent(engine=engine, question=payload.question)
 
 
@@ -122,6 +134,7 @@ def approve_quarantined_fact(
     engine: MemoryEngine = Depends(get_memory_engine),  # noqa: B008
 ) -> dict[str, str]:
     """Approve a quarantined fact so it becomes active for agent queries."""
+    ensure_log_intact(engine)
     try:
         return engine.resolve_quarantined_fact(fact_id, approve=True)
     except ValueError as exc:
@@ -134,6 +147,7 @@ def reject_quarantined_fact(
     engine: MemoryEngine = Depends(get_memory_engine),  # noqa: B008
 ) -> dict[str, str]:
     """Reject a quarantined fact so it is revoked and never used by the agent."""
+    ensure_log_intact(engine)
     try:
         return engine.resolve_quarantined_fact(fact_id, approve=False)
     except ValueError as exc:

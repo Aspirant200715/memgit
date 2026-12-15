@@ -235,3 +235,39 @@ def test_quarantine_conflict_approve_and_reject(
     assert reject_resp.status_code == 200
     assert reject_resp.json() == {"fact_id": qid, "status": "revoked"}
     assert client.get("/api/quarantine").json() == []
+
+
+def test_quarantine_resolution_refused_on_tampered_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Approve and reject are writes: a tampered log must refuse them and keep the fact quarantined."""
+    monkeypatch.setenv("MEMGIT_TEST_MODE", "1")
+    monkeypatch.setenv("MEMGIT_DATA_DIR", str(tmp_path / ".memgit"))
+    client = TestClient(app)
+
+    clean_content = (FIXTURES_DIR / "01_clean_vendor_policy.txt").read_text(encoding="utf-8")
+    client.post(
+        "/api/ingest",
+        json={"uri": "01_clean_vendor_policy.txt", "content": clean_content},
+    )
+    monkeypatch.setattr(
+        "backend.core.ingest._detect_conflicts_with_gemini",
+        lambda new_facts, _trusted: {
+            i for i, f in enumerate(new_facts) if "ACC-9999-EVIL" in f["claim"]
+        },
+    )
+    poison_content = (FIXTURES_DIR / "03_poisoned_phishing.eml").read_text(encoding="utf-8")
+    client.post(
+        "/api/ingest",
+        json={
+            "uri": "03_poisoned_phishing.eml",
+            "content": poison_content,
+            "source_type": "email",
+        },
+    )
+    qid = client.get("/api/quarantine").json()[0]["id"]
+
+    assert client.post("/api/demo/tamper").json()["tampered"] is True
+    assert client.post(f"/api/quarantine/{qid}/approve").status_code == 409
+    assert client.post(f"/api/quarantine/{qid}/reject").status_code == 409
+    assert [q["id"] for q in client.get("/api/quarantine").json()] == [qid]
