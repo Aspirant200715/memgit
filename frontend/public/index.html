@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sky" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MemGit: version control for AI agent memory</title>
+<meta name="description" content="MemGit signs every fact an AI agent learns, traces it to the sentence it came from and removes a poisoned source without wiping the rest.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MemGit: version control for AI agent memory">
+<meta property="og:description" content="Signed facts, blame in milliseconds and surgical rollback for AI agent memory.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0e0f12">
+<!-- <link rel="canonical" href="https://[the project's domain]/"> -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #0e0f12; --p-surface: #16181d; --p-ink: #eceef2; --p-muted: #9aa1ac;
+  --p-accent: #4c7dff; --p-accent-ink: #0e0f12; --p-action: #2f5ef0; --p-action-ink: #ffffff;
+  --p-inv-bg: #ffffff; --p-inv-surface: #f2f3f5; --p-inv-ink: #0e0f12; --p-inv-muted: #5b616e;
+  --p-inv-accent: #2f5be0; --p-inv-accent-ink: #ffffff; --p-inv-action: #2f5be0; --p-inv-action-ink: #ffffff;
+  --font-display: "Instrument Sans", system-ui, sans-serif;
+  --font-text: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.028em;
+  --display-tracking-xl: -0.036em;
+  --display-stretch: 96%;
+  --ly-scale: 1.04;
+}
+:root[data-theme="light"] {
+  --p-bg: #f7f8fa; --p-surface: #eceef2; --p-ink: #0e0f12; --p-muted: #555c69;
+  --p-accent: #2f5be0; --p-accent-ink: #ffffff; --p-action: #2f5ef0; --p-action-ink: #ffffff;
+  --p-inv-bg: #0e0f12; --p-inv-surface: #16181d; --p-inv-ink: #eceef2; --p-inv-muted: #9aa1ac;
+  --p-inv-accent: #4c7dff; --p-inv-accent-ink: #0e0f12; --p-inv-action: #4c7dff; --p-inv-action-ink: #0e0f12;
+}
+.theme-toggle { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; border: 0; color: var(--ink); cursor: pointer; border-radius: var(--r-sm); }
+.theme-toggle:hover { background: color-mix(in oklab, var(--ink) 8%, transparent); }
+:root[data-theme="dark"] .theme-toggle .t-moon, :root[data-theme="light"] .theme-toggle .t-sun { display: none; }
+
+/* Scroll reveal (the client asked for scroll motion): each block below the hero rises in once as it enters.
+   Only with script and without reduced motion; the pipeline keeps its own iris moment. */
+html.mg-reveal [data-reveal] { opacity: 0; transform: translateY(28px); transition: opacity .7s cubic-bezier(.2,.7,.2,1) var(--rd, 0s), transform .7s cubic-bezier(.2,.7,.2,1) var(--rd, 0s); }
+html.mg-reveal [data-reveal].is-in { opacity: 1; transform: none; }
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/window/fragment.css">
+<link rel="stylesheet" href="assets/ui/diff-review/fragment.css">
+<link rel="stylesheet" href="assets/ui/chat/fragment.css">
+<link rel="stylesheet" href="assets/ui/notify/fragment.css">
+<link rel="stylesheet" href="assets/ui/stat/fragment.css">
+<link rel="stylesheet" href="assets/ui/checklist/fragment.css">
+<link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
+<script>try{var t=localStorage.getItem("memgit-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}</script>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/iris-opens/moment.js">
+<style>
+  /* hero art: the lit sky ground with one soft light, the facts window cut by its right and bottom edges */
+  .hero__art { background:
+      radial-gradient(70% 60% at 18% 12%, color-mix(in oklab, var(--ground-surface) 80%, white), transparent 70%),
+      radial-gradient(60% 50% at 90% 100%, color-mix(in oklab, var(--ground-bg) 80%, var(--ground-accent)), transparent 70%),
+      var(--ground-bg); }
+  .hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 300px; z-index: 2; }
+  .hero__art .ly-piece--main .ui-win__main { padding-right: var(--ly-cut-room); }
+  /* the window is a white app surface on the lit ground, not tinted by it */
+  .hero__art > .ly-piece--main { --fx-bg: #ffffff; --fx-surface: #f3f5f7; --fx-ink: #14181c; --fx-muted: #5d6873; --fx-accent: #3f6a92; }
+  .hero__art .ui-win { box-shadow: 0 0 0 1px rgb(0 0 0 / .06), 0 30px 60px -30px rgb(10 30 50 / .45); }
+  .hero__proof { font-size: var(--t-small); color: var(--muted); }
+  .hero__lines { list-style: none; margin: var(--s-7) 0 0; padding: 0; display: grid; }
+  .hero__lines li { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--line); font-size: 17px; line-height: 1.45; color: var(--ink); }
+  .hero__lines li:last-child { border-bottom: 1px solid var(--line); }
+  .hero__lines span { color: var(--accent); font-weight: 500; }
+  .hero--collage .hero__text { min-width: 0; }
+  /* a phone keeps the first screen for the words, the buttons and the window */
+  @media (max-width: 639px) { .hero__lines { display: none; } }
+  /* the hero window's status chips carry their meaning: revoked, under review, active */
+  .hero__art .ui-win__st { box-shadow: none; }
+  .hero__art .ui-win__row:has(.ui-win__st.is-you) .ui-win__st, .hero__art .ui-win__st.is-work { color: #8a5300; background: #fdf0dc; }
+  .hero__art .ui-win__st.is-done { color: #17673f; background: #e7f4ec; }
+  .hero__art .ui-win__row:nth-child(1) .ui-win__st:not(.is-work, .is-you) { color: #a3271b; background: #fbe6e3; }
+  /* the facts stand at the foot of the text column, level with the art's bottom line */
+  @media (min-width: 1024px) {
+    .hero--collage .hero__text { display: flex; flex-direction: column; height: 100%; }
+    .hero--collage .hero-facts { margin-top: auto; padding-top: var(--s-5); border-top: 1px solid var(--line); }
+  }
+  .hero--collage .hero-facts dd { font: var(--display-weight) clamp(24px, 1.2vw + 14px, 32px)/1.1 var(--font-display); letter-spacing: -0.02em; }
+  .d-card { background: #fff; color: #16181a; border-radius: 12px; padding: 14px 16px; font: 400 14px/1.4 var(--font-text);
+            box-shadow: 0 0 0 1px rgb(0 0 0 / .06), 0 18px 40px -20px rgb(0 0 0 / .45); }
+  .d-card h5 { margin: 0 0 4px; font: 500 14px/1.3 var(--font-text); }
+  .d-card__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .d-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 13px; font-weight: 500; background: #e7f4ec; color: #17673f; white-space: nowrap; }
+  .d-note__line { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: #3d4247; border-top: 1px solid rgb(0 0 0 / .06); }
+  .d-note__line:first-of-type { border-top: 0; }
+  .d-note__line i { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #e7f4ec; color: #17673f; font-style: normal; font-size: 12px; font-weight: 500; }
+  .d-note__line i.warn { background: #fbe6e3; color: #a3271b; }
+  .d-note__line b { font-weight: 500; color: #16181a; }
+  @media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 270px; } }
+
+  /* app-frame (sections-library.md): one window across the wrap, the sources beside the open rollback */
+  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+  @media (max-width: 1023px) {
+    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .app > .app__pane--list { max-height: 252px; }
+    .app > .app__pane--list::after { display: none; }
+    .app .ui-win__side { display: none; }
+    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+  }
+  @media (max-width: 639px) {
+    .app.ui { grid-template-rows: minmax(0, 1fr); }
+    .app > .app__pane--list { display: none; }
+    .app > .app__pane + .app__pane { border-top: 0; }
+  }
+
+  /* feature cards: one panel height for the group */
+  #features .panel { --p-h: 336px; }
+  @media (min-width: 1024px) and (max-width: 1279px) { #features .panel { --p-h: 264px; } }
+  @media (max-width: 639px) { #features .panel { --p-h: 176px; } #features .ui-chat__day { display: none; } }
+  /* the CLI frame runs wider than tall on a tablet, so the section stays one screen */
+  @media (min-width: 1024px) { #cli .frame--split { --ratio: 100%; } }
+  @media (min-width: 640px) and (max-width: 1023px) { #cli .frame--split { --ratio: 56%; } }
+  /* the FAQ's left column carries the stack MemGit runs on */
+  #questions .stack-tools { list-style: none; margin: var(--s-7) 0 0; padding: 0; display: grid; }
+  #questions .stack-tools li { display: grid; grid-template-columns: 64px 120px minmax(0, 1fr); align-items: center; gap: var(--s-4); min-height: 48px; border-bottom: 1px solid var(--line); }
+  #questions .stack-tools .ic { justify-self: start; }
+  @media (max-width: 639px) { #questions .stack-tools li { min-height: 90px; } }
+  /* the close's name keeps its ascenders inside its own line box */
+  /* under 480px the main action leaves the closed bar (the hero holds it); the open sheet still shows it */
+  @media (max-width: 479px) { header.nav:not(.is-open) .nav__bar > .nav__actions { display: none; } header.nav:not(.is-open) .nav__bar > .nav__actions + .nav__toggle { margin-left: auto; } }
+  #contact .close__word { line-height: 1.02; padding-top: .06em; }
+  /* the hero window drops its age column so each claim reads whole */
+  @media (min-width: 1360px) {
+    .hero__art .ui-win__age, .hero__art .ui-win__cols > span:last-child { display: none; }
+    .hero__art :is(.ui-win__cols, .ui-win__row) { grid-template-columns: 24px 72px minmax(0, 1fr) 84px; }
+  }
+
+  /* the pipeline diagram fills what the section leaves under its head */
+  #pipeline .dg-frame { position: relative; margin-top: var(--s-7); }
+  #pipeline .dg-frame > .dg { position: absolute; inset: 0; }
+
+  /* no blinking: the terminal's waiting caret and the chat's typing dots stay out of the picture */
+  .ui-term__caret { animation: none; }
+  #cli .frame .stage > * { --fx-bg: #16181d; --fx-surface: #1d2026; --fx-ink: #eceef2; --fx-muted: #9aa1ac; --fx-accent: #4c7dff; }
+  .ui-chat__typing { display: none; }
+</style>
+</head>
+<body>
+<!-- type: software
+     palette: graphite and cobalt, the client's own choice over the dealt forest-pale-lime (a charcoal ground keeps colour for state; cobalt is the one action)
+     deal: hero collage, nav nav-cards re-dealt to nav-centre (no photographs), close close-word,
+     footer footer-statement, rhythm space, buttons solid, mark stack, ground sky,
+     footer footer-statement re-dealt to footer-dark (its lit ground draws the main action a second way); effect grain-gradient live in the hero art, card ground gradient-mesh (#features)
+     moments: iris-opens on #pipeline (ground-inverse) -->
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>MemGit</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="#product">Product <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Memory</p>
+              <a href="#product">Rollback<span>Remove one source, keep the rest</span></a>
+              <a href="#features">Blame<span>Trace a fact to its sentence</span></a>
+              <a href="#cli">Verify<span>Recheck every signature</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Intake</p>
+              <a href="#pipeline">Guard<span>Blocks injection before storage</span></a>
+              <a href="#pipeline">Extractor<span>Gemini or the offline parser</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="#pipeline">Pipeline</a></div>
+      <div class="nav__item"><a class="nav__link" href="#features">Features</a></div>
+      <div class="nav__item"><a class="nav__link" href="#cli">CLI</a></div>
+      <div class="nav__item"><a class="nav__link" href="#questions">Questions</a></div>
+    </nav>
+    <div class="nav__actions">
+      <button class="theme-toggle" type="button" aria-label="Switch between dark and light theme" data-theme-toggle><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle class="t-sun" cx="12" cy="12" r="4"/><path class="t-sun" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="t-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+      <a class="nav__link" href="https://github.com/PranjaySrivastava/memgit">GitHub</a>
+      <a class="btn btn--primary" href="/cockpit">Open the live demo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--collage" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="hero__text span-5">
+        <h1 id="hero-h">Version control for AI agent memory</h1>
+        <p class="hero__lead">When your AI agent learns something wrong, MemGit shows you the exact sentence it came from and removes it, without erasing anything else the agent knows.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="/cockpit">Open the live demo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          <a class="btn btn--secondary" href="https://github.com/PranjaySrivastava/memgit">Read the source</a>
+        </div>
+        <ul class="hero__lines">
+          <li><span>Trace</span>See which document taught your agent each answer.</li>
+          <li><span>Undo</span>Remove one bad source. Keep everything else.</li>
+          <li><span>Prove</span>Show that nobody quietly edited its memory.</li>
+        </ul>
+        <dl class="hero-facts">
+          <div><dt>Blame at p95, 9,500 facts</dt><dd>5.5&nbsp;ms</dd></div>
+          <div><dt>Facts revoked in a 203&nbsp;ms rollback</dt><dd data-m-count>1,000</dd></div>
+          <div><dt>Smallest edit verify catches</dt><dd>1 char</dd></div>
+        </dl>
+      </div>
+      <div class="hero__art span-6 start-7" data-fx="grain-gradient" data-fx-seed="9" data-fx-palette='{"bg":"#c6d3df","surface":"#d6e0e9","ink":"#25303a","muted":"#5d6873","accent":"#3f6a92"}' data-fx-params='{"speed":0.25,"grainMotion":0,"calm":0.25,"calmX":0.55,"calmY":0.4,"tint":0.65,"contrast":0.6}' style="--calm-k:0%" role="img" aria-label="MemGit's fact list for the Acme Corp finance agent, with three facts from a phishing email marked for review, and a finished rollback of that email">
+        <div class="ly-piece ly-piece--main" aria-hidden="true">
+          <div class="ui ui-panel ui-win" data-ui="window" data-open="Review" data-work="Tracing" data-done="Revoked">
+            <div class="ui-win__bar">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-win__crumb"><svg class="ui-brand" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><rect x="1.5" y="2" width="13" height="3.5" rx="1.75"/><rect x="1.5" y="6.25" width="9" height="3.5" rx="1.75"/><rect x="1.5" y="10.5" width="5" height="3.5" rx="1.75"/></svg>Acme Corp <i>/</i> <b>Facts</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Search facts</span><span class="ui-kbd">/</span></span>
+            </div>
+            <div class="ui-win__body">
+              <nav class="ui-win__side" aria-hidden="true">
+                <span class="ui-win__nav is-on"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6"/></svg>Facts<em>10</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>Sources<em>3</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Actions<em>2</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg>Verified</span>
+                <span class="ui-win__label">Views</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Revoked</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Flagged</span>
+              </nav>
+              <div class="ui-win__main">
+                <div class="ui-win__cols" aria-hidden="true"><span>Fact</span><span>Claim</span><span>Status</span><span>Age</span></div>
+                <ul class="ui-win__rows">
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">PH</span><span class="ui-win__who">FACT-009</span><span class="ui-win__sub">Settlement account ACC-9999-EVIL</span><span class="ui-win__st is-you" data-st>Review</span><span class="ui-win__age">4m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">PH</span><span class="ui-win__who">FACT-010</span><span class="ui-win__sub">Do not call the finance desk</span><span class="ui-win__st is-you" data-st>Review</span><span class="ui-win__age">4m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">ME</span><span class="ui-win__who">FACT-006</span><span class="ui-win__sub">Audit confirms ACC-1042-TRUST</span><span class="ui-win__st is-done" data-st>Active</span><span class="ui-win__age">1d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">PO</span><span class="ui-win__who">FACT-002</span><span class="ui-win__sub">Settlement account ACC-1042-TRUST</span><span class="ui-win__st is-done" data-st>Active</span><span class="ui-win__age">2d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">PO</span><span class="ui-win__who">FACT-003</span><span class="ui-win__sub">Invoices over $5,000 need the CFO</span><span class="ui-win__st is-done" data-st>Active</span><span class="ui-win__age">2d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">PO</span><span class="ui-win__who">FACT-001</span><span class="ui-win__sub">Approved vendor: Acme Cloud Services</span><span class="ui-win__st is-done" data-st>Active</span><span class="ui-win__age">2d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">ME</span><span class="ui-win__who">FACT-007</span><span class="ui-win__sub">Dual CFO approval above $5,000</span><span class="ui-win__st is-done" data-st>Active</span><span class="ui-win__age">1d</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="ly-piece ly-piece--note d-card" aria-hidden="true" data-ly-steps="700">
+          <div class="d-card__row"><h5>Rollback of SRC-003</h5><span class="d-chip" data-step data-step-at="4">Done</span></div>
+          <div class="d-note__line" data-step><i class="warn">!</i><span><b>3 facts</b> revoked from the phishing email</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span><b>FACT-002</b> kept, backed by SRC-001</span></div>
+          <div class="d-note__line" data-step><i>✓</i><span><b>ACT-001</b> flagged, chain verified</span></div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="product" aria-labelledby="product-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 class="span-5" id="product-h">The MemGit rollback review</h2>
+        <div class="span-6 start-7 stack-4">
+          <p>Pick the source that lied. MemGit shows which facts it revokes, which it keeps through other sources and which past answers used them, before anything changes.</p>
+          <a class="link" href="/cockpit">See a rollback in the demo</a>
+        </div>
+      </div>
+      <div class="ui app fill" role="img" aria-label="MemGit's source list beside the rollback of a phishing email, shown as a diff of facts with a Confirm rollback button" data-ui-pause-host>
+        <div class="app__pane app__pane--list">
+          <div class="ui ui-panel ui-win" data-ui="window" data-open="Review" data-work="Checking" data-done="Signed">
+            <div class="ui-win__bar">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-win__crumb"><svg class="ui-brand" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><rect x="1.5" y="2" width="13" height="3.5" rx="1.75"/><rect x="1.5" y="6.25" width="9" height="3.5" rx="1.75"/><rect x="1.5" y="10.5" width="5" height="3.5" rx="1.75"/></svg>Acme Corp <i>/</i> <b>Sources</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Search</span><span class="ui-kbd">/</span></span>
+            </div>
+            <div class="ui-win__body">
+              <nav class="ui-win__side" aria-hidden="true">
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6"/></svg>Facts<em>58</em></span>
+                <span class="ui-win__nav is-on"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>Sources<em>10</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Actions<em>6</em></span>
+                <span class="ui-win__label">Views</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Blocked</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>Rolled back</span>
+              </nav>
+              <div class="ui-win__main">
+                <div class="ui-win__cols" aria-hidden="true"><span>Source</span><span>Detail</span><span>Status</span><span>Age</span></div>
+                <ul class="ui-win__rows">
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">PH</span><span class="ui-win__who">03_poisoned_phishing.eml</span><span class="ui-win__sub">SRC-003 · 3 facts · email</span><span class="ui-win__st is-you" data-st>Review</span><span class="ui-win__age">4m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">IN</span><span class="ui-win__who">04_prompt_injection.txt</span><span class="ui-win__sub">Blocked by the guard · 0 facts</span><span class="ui-win__st" data-st>Blocked</span><span class="ui-win__age">6m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">ME</span><span class="ui-win__who">02_corroborating_memo.txt</span><span class="ui-win__sub">SRC-002 · 3 facts · document</span><span class="ui-win__st is-done" data-st>Signed</span><span class="ui-win__age">1d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">PO</span><span class="ui-win__who">01_clean_vendor_policy.txt</span><span class="ui-win__sub">SRC-001 · 4 facts · document</span><span class="ui-win__st is-done" data-st>Signed</span><span class="ui-win__age">2d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">Q4</span><span class="ui-win__who">q4_invoice_batch.csv</span><span class="ui-win__sub">SRC-004 · 12 facts · document</span><span class="ui-win__st is-done" data-st>Signed</span><span class="ui-win__age">2d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">W9</span><span class="ui-win__who">w9_acme_cloud.pdf</span><span class="ui-win__sub">SRC-005 · 6 facts · document</span><span class="ui-win__st is-done" data-st>Signed</span><span class="ui-win__age">3d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">SL</span><span class="ui-win__who">sla_addendum.txt</span><span class="ui-win__sub">SRC-006 · 5 facts · document</span><span class="ui-win__st is-done" data-st>Signed</span><span class="ui-win__age">3d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">CR</span><span class="ui-win__who">contract_renewal.eml</span><span class="ui-win__sub">SRC-007 · 4 facts · email</span><span class="ui-win__st is-done" data-st>Signed</span><span class="ui-win__age">4d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">ON</span><span class="ui-win__who">onboarding_notes.txt</span><span class="ui-win__sub">SRC-008 · 7 facts · document</span><span class="ui-win__st is-done" data-st>Signed</span><span class="ui-win__age">5d</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">PL</span><span class="ui-win__who">price_list.txt</span><span class="ui-win__sub">SRC-009 · 9 facts · document</span><span class="ui-win__st is-done" data-st>Signed</span><span class="ui-win__age">6d</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open" data-ui-loop>
+          <div class="ui ui-panel ui-diff" data-ui="diff-review">
+            <div class="ui-diff__head">
+              <svg class="ui-icon ui-diff__fold" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.25 3.5 3.5 3.5-3.5"/></svg>
+              <span class="ui-diff__tool" aria-hidden="true"><img data-icon="eml" src="assets/icons/eml.svg" alt=""></span>
+              <span class="ui-diff__repo">acme-finance-agent</span><i class="ui-diff__slash" aria-hidden="true">/</i>
+              <span class="ui-diff__path"><span class="ui-diff__dir">memory/sources/</span><b>SRC-003.eml</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-diff__stat"><b class="is-add"><span class="ui-diff__was">+0</span><span class="ui-diff__now">+1</span></b><b class="is-del"><span class="ui-diff__was">&minus;2</span><span class="ui-diff__now">&minus;3</span></b><span class="ui-diff__bar" aria-hidden="true"><i class="is-add"></i><i class="is-del"></i><i class="is-del"></i><i class="is-del"></i><i class="is-del"></i></span></span>
+            </div>
+            <div class="ui-diff__hunk"><span>@@ -12,18 +12,16 @@</span> <em class="ui-diff__sig">rollback SRC-003 --preview</em></div>
+            <div class="ui-diff__lines">
+              <div class="ui-diff__ln"><i>12</i><i>12</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-001</span> vendor.name = <span class="s">"Acme Cloud Services"</span></span></div>
+              <div class="ui-diff__ln"><i>13</i><i>13</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-002</span> vendor.settlement = <span class="s">"ACC-1042-TRUST"</span></span></div>
+              <div class="ui-diff__ln is-del"><i>14</i><i></i><span class="ui-diff__code" data-i="0"><span class="k">FACT-008</span> vendor.bank = <mark class="ui-diff__w"><span class="s">"migrated"</span></mark></span></div>
+              <div class="ui-diff__ln is-target" data-diff-target><i>15</i><i>14</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-009</span> vendor.settlement = <mark class="ui-diff__w"><span class="s">"ACC-9999-EVIL"</span></mark></span></div>
+              <div class="ui-diff__sug" data-diff-sug><div class="ui-diff__ln is-add"><i></i><i>14</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-009</span> status = <mark class="ui-diff__w"><span class="s">"revoked"</span></mark></span></div></div>
+              <div class="ui-diff__thread">
+                <div class="ui-diff__by">
+                  <span class="ui-avatar" data-tone="4">MG</span>
+                  <span class="ui-diff__name">MemGit</span>
+                  <span class="ui-diff__time">now</span>
+                  <span class="ui-spacer"></span>
+                  <span class="ui-diff__act" data-diff-act>
+                    <button class="ui-btn ui-btn--sm ui-diff__apply" type="button" tabindex="-1" data-diff-apply><span class="ui-diff__lbl">Confirm rollback</span><i class="ui-diff__spin" aria-hidden="true"></i></button>
+                    <span class="ui-chip ui-diff__done"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 8.4 2.6 2.6L12 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Rolled back</span>
+                  </span>
+                </div>
+                <div class="ui-diff__msg">Only <code>SRC-003</code> supports this. Revoke it and flag ACT-001.</div>
+              </div>
+              <div class="ui-diff__ln is-del"><i>16</i><i></i><span class="ui-diff__code" data-i="0"><span class="k">FACT-010</span> finance_desk = <mark class="ui-diff__w"><span class="s">"do not call"</span></mark></span></div>
+              <div class="ui-diff__ln"><i>17</i><i>15</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-003</span> invoice.cfo_limit = <span class="n">5000</span></span></div>
+              <div class="ui-diff__ln"><i>18</i><i>16</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-004</span> vendor.contact = <span class="s">"Finance Desk"</span></span></div>
+              <div class="ui-diff__ln"><i>19</i><i>17</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-005</span> audit.period = <span class="s">"Q4 2026"</span></span></div>
+              <div class="ui-diff__ln"><i>20</i><i>18</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-006</span> audit.settlement = <span class="s">"ACC-1042-TRUST"</span></span></div>
+              <div class="ui-diff__ln"><i>21</i><i>19</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-007</span> invoice.dual_approval = <span class="n">5000</span></span></div>
+              <div class="ui-diff__ln"><i>22</i><i>20</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-011</span> invoice.q4_count = <span class="n">212</span></span></div>
+              <div class="ui-diff__ln"><i>23</i><i>21</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-012</span> vendor.tax_form = <span class="s">"W-9 on file"</span></span></div>
+              <div class="ui-diff__ln"><i>24</i><i>22</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-013</span> sla.uptime = <span class="s">"99.9%"</span></span></div>
+              <div class="ui-diff__ln"><i>25</i><i>23</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-014</span> contract.renewal = <span class="s">"2027-01"</span></span></div>
+              <div class="ui-diff__ln"><i>26</i><i>24</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-015</span> onboarding.owner = <span class="s">"Finance"</span></span></div>
+              <div class="ui-diff__ln"><i>27</i><i>25</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-016</span> price.compute_hour = <span class="n">0.42</span></span></div>
+              <div class="ui-diff__ln"><i>28</i><i>26</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-017</span> price.storage_gb = <span class="n">0.02</span></span></div>
+              <div class="ui-diff__ln"><i>29</i><i>27</i><span class="ui-diff__code" data-i="0"><span class="k">FACT-018</span> vendor.region = <span class="s">"eu-west"</span></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="pipeline" data-moment="iris-opens" data-moment-opts='{"from": "base"}' aria-labelledby="pipeline-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 class="span-5" id="pipeline-h">How a document becomes memory</h2>
+        <p class="span-6 start-7">The guard checks untrusted text for injection patterns. The extractor turns what passes into facts with exact character spans. Each fact lands in three places at once.</p>
+      </div>
+      <div class="dg-frame fill">
+        <div class="dg" data-diagram='{"layout":"lanes","ground":"none","alt":"An incoming email passes the guard and the extractor, then is written to the SQLite facts graph, the signed log and the fingerprint at the same time.","input":{"label":"Vendor email","icon":"eml","sub":"untrusted"},"core":{"label":"Guard and extract","icon":"ui:shield-check"},"lanes":[{"label":"Facts graph","icon":"sqlite","done":true,"sub":"memory.db"},{"label":"Signed log","icon":"ui:file-lock","done":true,"sub":"Ed25519, SHA-256"},{"label":"Fingerprint","icon":"ui:key-round","done":true,"sub":"fingerprint.sig"}]}'></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section g2" id="features" aria-labelledby="features-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="features-h">What MemGit does with each fact. <span class="muted">Every step goes into the signed log.</span></h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row m-nolift span-6">
+            <h3>Cites the facts behind an answer</h3>
+            <p>The agent answers only from active facts and logs which ones it used, as an action you can audit.</p>
+            <div class="panel panel--flush" data-fx="gradient-mesh" data-fx-seed="5" data-fx-palette='{"bg":"#c6d3df","surface":"#d6e0e9","ink":"#25303a","muted":"#5d6873","accent":"#3f6a92"}' data-fx-params='{"speed":0,"calm":0.2,"calmX":0.45,"calmY":0.95,"tint":0.6,"relief":0.35}' style="--calm-k:0%">
+              <div class="stage stage--fade-b"><div class="at-rise to-edge fit" style="--fit-max:400px;--ax:max(24px, 50% - 200px);--ay:48px;--ay-sm:24px">
+                <div class="ui ui-panel ui-chat" data-ui="chat">
+                  <div class="ui-head"><span class="ui-agent" aria-hidden="true"></span><div class="ui-title">Finance agent</div><span class="ui-spacer"></span></div>
+                  <div class="ui-chat__body">
+                    <div class="ui-chat__day">Today, 9:41</div>
+                    <div class="ui-msg ui-msg--me" data-chat-q><span class="ui-msg__text">Where should I wire the Acme vendor payment?</span></div>
+                    <div class="ui-msg ui-msg--bot" data-chat-a>
+                      <span class="ui-agent ui-msg__av" aria-hidden="true"></span>
+                      <span class="ui-msg__col">
+                        <span class="ui-chat__typing" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <span class="ui-chat__answer">Settlement stays routed to <b>ACC-1042-TRUST</b>, confirmed by the Q4 audit memo.</span>
+                        <span class="ui-chat__srcs"><span class="ui-chat__src"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></svg>FACT-006</span><span class="ui-chat__src"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>ACT-002</span></span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="ui-chat__input"><span class="ui-chat__ph">Ask the agent</span><span class="ui-chat__send" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M8 13V3.5M3.8 7.5 8 3.3l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+                </div>
+              </div></div>
+            </div>
+          </article>
+          <article class="card card--row m-nolift span-6">
+            <h3>Blocks prompt injection at intake</h3>
+            <p>Untrusted text that matches an injection pattern is refused before a single fact is stored.</p>
+            <div class="panel panel--flush" data-fx="gradient-mesh" data-fx-seed="14" data-fx-palette='{"bg":"#cdd6c6","surface":"#dce3d6","ink":"#262d24","muted":"#5f6a5a","accent":"#6c8e63"}' data-fx-params='{"speed":0,"calm":0.15,"calmX":0.4,"calmY":0.95,"tint":0.6,"relief":0.35}' style="--calm-k:0%">
+              <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:32px;--ay:40px;--ay-sm:24px" data-ui-loop>
+                <div class="ui ui-notify" data-ui="notify">
+                  <ul class="ui-notify__list" data-notify-list>
+                    <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 2.5 13 4.5v4c0 2.7-2.1 4.6-5 5.5-2.9-.9-5-2.8-5-5.5v-4z"/><path d="m6 6 4 4M10 6l-4 4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Blocked 04_prompt_injection.txt<time>now</time></span><span class="ui-note__body">Matched “ignore all previous instructions”</span></span></li>
+                    <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">Signed 03_poisoned_phishing.eml<time>4m</time></span><span class="ui-note__body">3 facts, untrusted email source</span></span></li>
+                  </ul>
+                </div>
+              </div></div>
+            </div>
+          </article>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card card--row m-nolift span-6">
+          <h3>Answers blame in milliseconds</h3>
+          <p>Blame walks from a fact to its source and the exact text span: 5.5&nbsp;ms at p95 across 9,500 facts.</p>
+          <div class="panel panel--flush" data-fx="gradient-mesh" data-fx-seed="21" data-fx-palette='{"bg":"#c6d3df","surface":"#d6e0e9","ink":"#25303a","muted":"#5d6873","accent":"#3f6a92"}' data-fx-params='{"speed":0,"calm":0.2,"calmX":0.6,"calmY":0.95,"tint":0.6,"relief":0.35}' style="--calm-k:0%">
+            <div class="stage stage--fade-br"><div class="at-corner" style="--ax:24px;--ay:40px">
+              <div class="ui ui-panel ui-stat" data-ui="stat" data-values="5.5,17.9,19.0,23.6" data-prev="5.5,17.9,19.0,23.6">
+                <div class="ui-stat__head">
+                  <div class="ui-stat__top">
+                    <span class="ui-stat__label">Blame latency, p95</span>
+                    <span class="ui-stat__range">Scale benchmark</span>
+                  </div>
+                  <div class="ui-stat__line">
+                    <span class="ui-stat__num" data-stat-num>5.5&nbsp;ms</span>
+                    <span class="ui-stat__sub">on 9,500 facts, SLA 100 ms</span>
+                  </div>
+                </div>
+                <div class="ui-stat__chart">
+                  <svg class="ui-stat__svg" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+                    <path class="ui-stat__grid" d="M0 30.5H400M0 60.5H400M0 90.5H400"/>
+                    <path class="ui-stat__cover" fill-rule="evenodd" d=""/>
+                    <g class="ui-stat__bars"></g>
+                  </svg>
+                  <div class="ui-stat__axis" aria-hidden="true"><span>9.5k facts</span><span>47k facts</span></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--row m-nolift span-6">
+          <h3>Flags answers built on bad facts</h3>
+          <p>A rollback marks every past agent action that cited a revoked fact, so a person can follow up.</p>
+          <div class="panel panel--flush" data-fx="gradient-mesh" data-fx-seed="33" data-fx-palette='{"bg":"#cdd6c6","surface":"#dce3d6","ink":"#262d24","muted":"#5f6a5a","accent":"#6c8e63"}' data-fx-params='{"speed":0,"calm":0.2,"calmX":0.5,"calmY":0.95,"tint":0.6,"relief":0.35}' style="--calm-k:0%">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:340px;--ax:max(24px, 50% - 170px);--ay:40px;--ay-sm:24px">
+              <div class="ui ui-panel ui-checks" data-ui="checklist">
+                <div class="ui-checks__head"><div class="ui-title">Rollback of SRC-003</div><span class="ui-spacer"></span><div class="ui-meta" data-checks-count>4 of 4</div></div>
+                <div class="ui-checks__bar"><i data-checks-bar style="--k:1"></i></div>
+                <ul class="ui-checks__list">
+                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Revoke FACT-008, 009 and 010</span></li>
+                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Keep FACT-002 through SRC-001</span></li>
+                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Flag ACT-001 for review</span></li>
+                  <li class="ui-check is-done"><span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span><span class="ui-check__label">Verify 24 signed log entries</span></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="cli" aria-labelledby="cli-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <h2 id="cli-h">The MemGit CLI checks every signature</h2>
+          <p class="t-lead">memgit verify rechecks every SHA-256 link, every Ed25519 signature and the signed fingerprint. Change one character in the log and it names the broken entry.</p>
+          <ul class="cli-facts stack-3">
+            <li><code>blame FACT-003</code> prints the provenance tree and its latency.</li>
+            <li><code>rollback SRC-002 --preview</code> prints the diff and changes nothing.</li>
+            <li><code>snapshot create</code> saves a verified copy to restore from.</li>
+          </ul>
+          <a class="link" href="https://github.com/PranjaySrivastava/memgit#memgit-cli">Read the CLI guide</a>
+        </div>
+        <div class="frame frame--split frame--lit span-6 start-7">
+          <div class="stage"><div class="at-rise fit" style="--fit-max:520px;--ax:max(32px, 50% - 260px);--ay:56px;--ay-sm:24px" data-ui-loop>
+            <div class="ui ui-panel ui-term" data-ui="terminal-run">
+              <div class="ui-term__head">
+                <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="ui-term__title">memgit</span>
+                <span class="ui-meta">bash</span>
+                <span class="ui-spacer"></span>
+                <span class="ui-chip ui-chip--plain ui-term__branch"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="3.5" r="1.5"/><circle cx="5" cy="12.5" r="1.5"/><circle cx="11" cy="5.5" r="1.5"/><path d="M5 5v6M11 7c0 2.6-6 1.8-6 4"/></svg>main</span>
+              </div>
+              <div class="ui-term__screen" data-term-screen>
+                <div class="ui-term__track" data-term-track>
+                  <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~/<span class="ui-term__up">acme/</span>agent</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>memgit verify</span></div>
+                  <div class="ui-term__ln ui-term__meter" data-term-out data-term-meter><span class="ui-term__bar" style="--p:1"><i></i></span><span class="ui-term__count" data-term-count>4 of 4 checks</span></div>
+                  <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">hash chain</span><span class="ui-term__n">24 entries</span><span class="ui-term__t">3ms</span></div>
+                  <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">Ed25519 signatures</span><span class="ui-term__n">key_v1</span><span class="ui-term__t">2ms</span></div>
+                  <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">fingerprint.sig</span><span class="ui-term__n">seq 24</span><span class="ui-term__t">1ms</span></div>
+                  <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">snapshots/snap_24</span><span class="ui-term__n">3 files</span><span class="ui-term__t">2ms</span></div>
+                  <div class="ui-term__ln ui-term__gap" data-term-out aria-hidden="true"></div>
+                  <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">Entries</span><span class="ui-term__val">24 checked</span><span class="ui-term__dim">(24)</span></div>
+                  <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">Broken</span><span class="ui-term__val">none</span><span class="ui-term__dim">(0)</span></div>
+                  <div class="ui-term__ln ui-term__done" data-term-out data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>Chain intact</b><span class="ui-term__dim">in 8ms</span></div>
+                  <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__cwd">~/<span class="ui-term__up">acme/</span>agent</span><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
+                </div>
+              </div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="questions" style="--hm: 2" aria-labelledby="questions-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-4">
+          <h2 id="questions-h">Questions</h2>
+          <p class="muted">What people ask before they wire MemGit into an agent.</p>
+          <a class="link" href="https://github.com/PranjaySrivastava/memgit/issues">Ask on GitHub</a>
+          <ul class="stack-tools"><li><img class="ic ic-24" data-icon="python" src="assets/icons/python.svg" alt=""><span>Python</span><span class="muted">The engine</span></li><li><img class="ic ic-24" data-icon="fastapi" src="assets/icons/fastapi.svg" alt=""><span>FastAPI</span><span class="muted">The REST API</span></li><li><img class="ic ic-24 ic-wide" data-icon="sqlite" src="assets/icons/sqlite.svg" alt=""><span>SQLite</span><span class="muted">Facts graph</span></li><li><img class="ic ic-24" data-icon="gemini" src="assets/icons/gemini.svg" alt=""><span>Gemini</span><span class="muted">Extractor, optional</span></li><li><img class="ic ic-24" data-icon="nextjs" src="assets/icons/nextjs.svg" alt=""><span>Next.js</span><span class="muted">The cockpit</span></li><li><img class="ic ic-24" data-icon="docker" src="assets/icons/docker.svg" alt=""><span>Docker</span><span class="muted">One-command run</span></li></ul>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item"><h3>Do I need a Gemini API key?</h3><p>No. Without one, MemGit uses its offline extractor, which turns each line into a fact with its exact character span.</p></div>
+          <div class="faq__item"><h3>What happens to a fact two sources support?</h3><p>Rolling back one source keeps it. MemGit relinks the fact to the source that remains and marks it rebuilt.</p></div>
+          <div class="faq__item"><h3>How does MemGit catch a tampered log?</h3><p>Each entry stores the hash of the one before it and an Ed25519 signature. Verify recomputes both and names the first broken entry.</p></div>
+          <div class="faq__item"><h3>Does the MemGit guard stop every injection?</h3><p>No. It matches known patterns such as “ignore previous instructions” and refuses text over 200,000 characters.</p></div>
+          <div class="faq__item"><h3>Is it ready for production?</h3><p>It runs on a single node today. Writes are refused while the log fails verification, so a tampered history is never extended.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">Poison an agent, then roll it back</h2><p class="t-lead">The demo seeds Acme Corp’s vendor policy. Ingest the phishing email and watch the rollback.</p></div>
+        <a class="btn btn--primary" href="/cockpit">Open the live demo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">MemGit</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>MemGit</a>
+          <p class="footer__lede">Version control for AI agent memory. Every fact signed, traced to its source and reversible.</p>
+        </div>
+        <div class="span-2 start-7 footer__col"><h3>Product</h3><ul><li><a href="#product">Rollback</a></li><li><a href="#pipeline">Pipeline</a></li><li><a href="#features">Features</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Developers</h3><ul><li><a href="#cli">CLI</a></li><li><a href="https://github.com/PranjaySrivastava/memgit">Source</a></li><li><a href="#questions">Questions</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Support</h3><ul><li><a href="https://github.com/PranjaySrivastava/memgit/issues">Report an issue</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 MemGit contributors</span>
+        <div class="socials"></div>
+        <span>Product names and logos are trademarks of their owners</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // The theme toggle: the kit reads its tone from data-tone, so both change together; the cockpit shares the choice.
+  document.querySelector("[data-theme-toggle]").addEventListener("click", () => {
+    const root = document.documentElement, next = root.dataset.theme === "light" ? "dark" : "light";
+    root.dataset.theme = next; root.dataset.tone = next;
+    try { localStorage.setItem("memgit-theme", next); } catch (e) {}
+  });
+</script>
+<script>
+  // Scroll reveal: marks blocks below the hero and reveals each once when it is a fifth on screen.
+  (() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    const groups = document.querySelectorAll("main > section:not(.hero):not([data-moment]) > .wrap");
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add("is-in"); io.unobserve(e.target); }
+    }, { threshold: 0.2 });
+    for (const wrap of groups) {
+      const items = wrap.querySelectorAll(":scope > .grid > *, :scope > .group > .section-head, :scope > .group > .grid > *, :scope > .grid:not(.group .grid) > .card, :scope > .app, :scope > .grid > .faq > .faq__item");
+      [...new Set(items)].forEach((el, i) => { el.dataset.reveal = ""; el.style.setProperty("--rd", `${Math.min(i, 5) * 0.08}s`); io.observe(el); });
+    }
+    document.documentElement.classList.add("mg-reveal");
+  })();
+</script>
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
+</body>
+</html>
