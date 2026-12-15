@@ -1,0 +1,15 @@
+.git
+.github
+.venv
+venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.coverage
+.env
+.env.*
+data/.memgit
+docs
+frontend/node_modules
+frontend/.next
+frontend/tsconfig.tsbuildinfo
