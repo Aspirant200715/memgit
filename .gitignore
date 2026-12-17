@@ -73,5 +73,5 @@ Thumbs.db
 *.swp
 *.swo
 
-# taste-skill design gate state and screenshots (local only)
-frontend/.taste-skill/
+# taste-skill design gate state and screenshots (local only, never served from public/)
+.taste-skill/
