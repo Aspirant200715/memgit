@@ -169,6 +169,21 @@ const lum = hex => {
   return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
 };
 // a full-colour mark drawn in black (GitHub, Vercel, OpenAI) takes the ink, unless it also has white parts (Notion)
+// Parse an icon file as SVG and drop everything executable before it reaches the page: script and
+// foreignObject elements, every on* handler and javascript: links. A parser, not a regex, so no
+// spelling of a tag or attribute slips through.
+function cleanSvgMarkup(src) {
+  const root = new DOMParser().parseFromString(src, 'image/svg+xml').documentElement;
+  if (!root || root.localName !== 'svg') return '';
+  root.querySelectorAll('script, foreignObject, title').forEach(n => n.remove());
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    for (const { name, value } of [...el.attributes]) {
+      if (/^on/i.test(name) || (/href$/i.test(name) && /^\s*javascript:/i.test(value))) el.removeAttribute(name);
+    }
+  }
+  return new XMLSerializer().serializeToString(root);
+}
+
 function inkify(body) {
   const fills = body.match(/fill="#[0-9a-fA-F]{3,6}"/g) || [];
   const hasWhite = /fill="(#fff|#ffffff|white)"/i.test(body) || fills.some(f => lum(f.slice(6, -1)) > 0.85);
@@ -212,8 +227,7 @@ function putIcon(span, spec, color, fallbackText, base, onWide) {
     }
     // the file's own <svg>, cleaned, its ids made unique on the page
     const id = 'dgi' + (++uid);
-    let t = d.svg.replace(/<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<title>[\s\S]*?<\/title>|<script[\s\S]*?<\/script>/gi, '')
-      .replace(/\son[a-z]+="[^"]*"/gi, '')
+    let t = cleanSvgMarkup(d.svg)
       .replace(/\sid="([^"]+)"/g, ` id="$1-${id}"`)
       .replace(/url\(#([^)]+)\)/g, `url(#$1-${id})`)
       .replace(/href="#([^"]+)"/g, `href="#$1-${id}"`);
