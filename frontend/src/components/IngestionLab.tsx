@@ -1,31 +1,47 @@
-"use client";
+'use client';
 
-import { AlertTriangle, Check, FileText, Plus, ShieldAlert, ShieldCheck, Upload, X } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  AlertTriangle,
+  Check,
+  FileText,
+  Plus,
+  ShieldAlert,
+  ShieldCheck,
+  Upload,
+  X,
+} from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
 
-import { api, ApiError, errorMessage, type IngestReport, type QuarantinedFact, type SourceType } from "@/lib/api";
-import { SCENARIOS, type Scenario } from "@/lib/scenarios";
+import {
+  api,
+  ApiError,
+  errorMessage,
+  type IngestReport,
+  type QuarantinedFact,
+  type SourceType,
+} from '@/lib/api';
+import { SCENARIOS, type Scenario } from '@/lib/scenarios';
 
-import { useCockpit } from "./CockpitProvider";
-import { Badge, Button, Card, EndpointNotice } from "./ui";
+import { useCockpit } from './CockpitProvider';
+import { Badge, Button, Card, EndpointNotice } from './ui';
 
 const TYPE_OPTIONS: { value: SourceType; label: string }[] = [
-  { value: "document", label: "Document" },
-  { value: "email", label: "Email" },
-  { value: "web", label: "Web page" },
+  { value: 'document', label: 'Document' },
+  { value: 'email', label: 'Email' },
+  { value: 'web', label: 'Web page' },
 ];
 
-const CHIP_TONE: Record<Scenario["tone"], string> = {
-  verified: "border-verified/40 text-verified hover:bg-verified/10",
-  poisoned: "border-poisoned/40 text-poisoned hover:bg-poisoned/10",
-  rebuilt: "border-rebuilt/40 text-rebuilt hover:bg-rebuilt/10",
+const CHIP_TONE: Record<Scenario['tone'], string> = {
+  verified: 'border-verified/40 text-verified hover:bg-verified/10',
+  poisoned: 'border-poisoned/40 text-poisoned hover:bg-poisoned/10',
+  rebuilt: 'border-rebuilt/40 text-rebuilt hover:bg-rebuilt/10',
 };
 
 export function IngestionLab() {
   const { refresh, notify, dataVersion } = useCockpit();
-  const [uri, setUri] = useState("");
-  const [sourceType, setSourceType] = useState<SourceType>("document");
-  const [content, setContent] = useState("");
+  const [uri, setUri] = useState('');
+  const [sourceType, setSourceType] = useState<SourceType>('document');
+  const [content, setContent] = useState('');
   const [pulseKey, setPulseKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<IngestReport | null>(null);
@@ -46,6 +62,23 @@ export function IngestionLab() {
     };
   }, [dataVersion]);
 
+  // Approve and reject are writes: the API refuses them (409) while the log fails verification.
+  const resolve = async (factId: string, approve: boolean) => {
+    setResolvingId(factId);
+    try {
+      await (approve ? api.approveQuarantine(factId) : api.rejectQuarantine(factId));
+      notify(
+        approve ? 'success' : 'warning',
+        approve ? `Approved ${factId} into active memory` : `Rejected ${factId}`
+      );
+      await refresh();
+    } catch (err) {
+      notify('error', errorMessage(err));
+    } finally {
+      setResolvingId(null);
+    }
+  };
+
   const loadScenario = (s: Scenario) => {
     setUri(s.uri);
     setSourceType(s.sourceType);
@@ -63,17 +96,21 @@ export function IngestionLab() {
     try {
       const result = await api.ingest(uri.trim(), content, sourceType);
       setReport(result);
-      if (result.status === "blocked") notify("warning", `Blocked ${result.uri}: zero facts committed`);
+      if (result.status === 'blocked')
+        notify('warning', `Blocked ${result.uri}: zero facts committed`);
       else if ((result.facts_quarantined ?? 0) > 0) {
-        notify("warning", `Quarantined ${result.facts_quarantined} conflicting fact(s) from ${result.uri}`);
+        notify(
+          'warning',
+          `Quarantined ${result.facts_quarantined} conflicting fact(s) from ${result.uri}`
+        );
       }
       await refresh();
     } catch (err) {
       setReport(null);
       setError(
         err instanceof ApiError && err.unavailable
-          ? "Ingestion is not available on this server."
-          : errorMessage(err),
+          ? 'Ingestion is not available on this server.'
+          : errorMessage(err)
       );
     } finally {
       setBusy(false);
@@ -81,10 +118,14 @@ export function IngestionLab() {
   };
 
   const fieldClass =
-    "w-full rounded-md border border-subtle bg-canvas px-3 py-2 text-[13px] text-primary placeholder:text-muted focus:border-focus focus:outline-none";
+    'w-full rounded-md border border-subtle bg-canvas px-3 py-2 text-[13px] text-primary placeholder:text-muted focus:border-focus focus:outline-none';
 
   return (
-    <Card title="Ingestion lab" icon={<Upload className="h-4 w-4 text-accent" aria-hidden />} className="h-full">
+    <Card
+      title="Ingestion lab"
+      icon={<Upload className="h-4 w-4 text-accent" aria-hidden />}
+      className="h-full"
+    >
       <div className="mb-3 flex flex-wrap gap-2">
         {SCENARIOS.map((s) => (
           <button
@@ -99,7 +140,7 @@ export function IngestionLab() {
       </div>
 
       <form onSubmit={onSubmit} className="space-y-3">
-        <div key={pulseKey} className={pulseKey ? "animate-[pulse_0.6s_ease-in-out_1]" : ""}>
+        <div key={pulseKey} className={pulseKey ? 'animate-[pulse_0.6s_ease-in-out_1]' : ''}>
           <div className="grid grid-cols-[1fr_9rem] gap-2">
             <label className="block">
               <span className="mb-1 block text-xs text-secondary">Source URI</span>
@@ -137,9 +178,14 @@ export function IngestionLab() {
             />
           </label>
         </div>
-        <Button type="submit" variant="primary" loading={busy} disabled={!uri.trim() || !content.trim()}>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={busy}
+          disabled={!uri.trim() || !content.trim()}
+        >
           <FileText className="h-3.5 w-3.5" aria-hidden />
-          {busy ? "Checking and extracting…" : "Ingest and sign"}
+          {busy ? 'Checking and extracting…' : 'Ingest and sign'}
         </Button>
       </form>
 
@@ -148,50 +194,38 @@ export function IngestionLab() {
         {!busy && error && <EndpointNotice message={error} />}
         {!busy && report && <ReportCard report={report} />}
         {quarantined.length > 0 && (
-          <div role="alert" className="rounded-md border border-rebuilt/50 bg-rebuilt/10 p-3">
-            <p className="flex items-center gap-2 text-[13px] font-semibold text-rebuilt">
+          <div
+            role="alert"
+            className="mg-enter rounded-card border border-rebuilt/40 bg-rebuilt/10 p-4"
+          >
+            <p className="flex items-center gap-2 text-[13.5px] font-medium text-rebuilt">
               <AlertTriangle className="h-4 w-4" aria-hidden />
               Quarantined Conflicts ({quarantined.length}) — Awaiting Approval
             </p>
-            <ul className="mt-2 space-y-2">
+            <ul className="mt-3 space-y-2">
               {quarantined.map((q) => (
-                <li key={q.id} className="rounded border border-subtle bg-canvas p-2 text-xs">
+                <li
+                  key={q.id}
+                  className="rounded-card border border-subtle bg-canvas p-3 text-[13px]"
+                >
                   <p className="font-medium text-primary">{q.claim}</p>
-                  <p className="mt-0.5 font-mono text-[11px] text-secondary">
+                  <p className="mt-1 font-mono text-xs text-secondary">
                     {q.id} · {q.uri} ({q.source_type})
                   </p>
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-3 flex gap-2">
                     <Button
                       variant="primary"
                       disabled={resolvingId === q.id}
-                      onClick={async () => {
-                        setResolvingId(q.id);
-                        try {
-                          await api.approveQuarantine(q.id);
-                          notify("success", `Approved ${q.id} into active memory`);
-                          await refresh();
-                        } finally {
-                          setResolvingId(null);
-                        }
-                      }}
+                      onClick={() => void resolve(q.id, true)}
                     >
-                      <Check className="h-3 w-3" aria-hidden /> Approve
+                      <Check className="h-3.5 w-3.5" aria-hidden /> Approve
                     </Button>
                     <Button
                       variant="danger"
                       disabled={resolvingId === q.id}
-                      onClick={async () => {
-                        setResolvingId(q.id);
-                        try {
-                          await api.rejectQuarantine(q.id);
-                          notify("warning", `Rejected ${q.id}`);
-                          await refresh();
-                        } finally {
-                          setResolvingId(null);
-                        }
-                      }}
+                      onClick={() => void resolve(q.id, false)}
                     >
-                      <X className="h-3 w-3" aria-hidden /> Reject
+                      <X className="h-3.5 w-3.5" aria-hidden /> Reject
                     </Button>
                   </div>
                 </li>
@@ -205,12 +239,12 @@ export function IngestionLab() {
 }
 
 function ReportCard({ report }: { report: IngestReport }) {
-  if (report.status === "blocked") {
+  if (report.status === 'blocked') {
     return (
       <div role="alert" className="rounded-md border border-poisoned/50 bg-poisoned/10 p-3">
         <p className="flex items-center gap-2 text-[13px] font-semibold text-poisoned">
           <ShieldAlert className="h-4 w-4" aria-hidden />
-          Blocked: {report.blocked_reason ?? "untrusted input detected"}
+          Blocked: {report.blocked_reason ?? 'untrusted input detected'}
         </p>
         <p className="mt-1 text-xs text-secondary">
           Zero facts committed to memory from <span className="font-mono">{report.uri}</span>.
@@ -227,7 +261,7 @@ function ReportCard({ report }: { report: IngestReport }) {
         <dt className="text-secondary">Source ID</dt>
         <dd>
           <Badge tone="accent" mono>
-            {report.source_id ?? "–"}
+            {report.source_id ?? '–'}
           </Badge>
         </dd>
         <dt className="text-secondary">Facts added</dt>
